@@ -207,3 +207,17 @@ body:not(.paint) #undo{display:none}
   body.paint #feed{display:none}
 }
 
+#detail{width:min(350px,94vw)}
+.factors{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:5px 0}
+.factor,.bid{font-size:12px}
+.factor{background:#322326;padding:2px 3px;border-radius:3px}
+.factor i{display:block;height:3px;background:#95d465}
+.distance i{background:#ee8e63}
+.story{color:#ffd680}
+.story i{background:#ffd680}
+.bid{border-bottom:1px solid #92705177;padding:8px 0}
+.bid b{color:var(--gold)}
+#goals+.row{margin-top:12px}
+@media(min-width:901px){#resources span{padding:0 10px;min-width:62px}}
+@media(min-width:901px) and (max-width:1060px){#resources span{padding:0 5px;min-width:48px}}
+@media(max-width:600px){#resources span{padding:0 5px}}

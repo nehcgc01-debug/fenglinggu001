@@ -1,15 +1,24 @@
+import { B } from '../content/balance.js'
+import { initPerson } from './villagers.js'
+import { ask } from './wishes.js'
+import { restore,snapshot } from './save.js'
+import { Commands } from './commands.js'
 import { W, H, MX, MY, floor, round, clamp, cell, X, Y, names, isAnimal, isTree, radius, widthInTiles } from '../sim/grid.js'
 import { rng } from '../sim/rng.js'
 import { finish } from './economy.js'
-import { choose } from './ai.js'
+import { choose,scoreOptions } from './ai.js'
 import { route } from './path.js'
 export class Valley {
-  constructor(seed,data) {
+  constructor(seed=571,data=null,mode='sandbox') {
     this.emit=()=>{}; this.changed=()=>{};
-    this.seed=seed;this.next=1;this.t=164;this.rain=0;this.people=[];this.objects=[];this.animals=[];this.log=[];
+    this.seed=seed;this.next=1;this.t=B.start;this.rain=0;this.people=[];this.objects=[];this.animals=[];this.log=[];
     this.store={food:35,wood:24,stone:12};this.goal='all';this.cooldown=0;this.arrival=0;
     this.ground=Array(W*H).fill('grass');this.edits={};
-    if(data)Object.assign(this,data);
+    this.mode=mode;this.settings={free:false,survival:false};
+    this.interventions=[];this.fulfilled=[];this.axes={guard:0,release:0};
+    this.faith=B.faith;this.earned=0;this.remainder=0;this.decisions=0;
+    this.choices=new Map();this.onChoose=()=>{};this.commands=new Commands(this);
+    this.redraw=()=>{};
     this.random=rng(seed+floor(this.t));
     this.roads=[
       [[-760,-90],[-538,-60],[-414,32],[-320,54],[-263,8],[-152,8],[-81,19],[-37,7],[6,7],[65,20],[94,16],[106,-17],[143,-23],[197,-31],[254,-10],[270,81],[361,199],[482,259],[730,180]],
@@ -25,6 +34,7 @@ export class Valley {
       this.segments.push([x,y,u-x,v-y,1/((u-x)**2+(v-y)**2)]);
     }
     if(!data)this.populate();
+    restore(this,data);
     this.index();
   }
   river(y){return -208+46*Math.sin(y/52)+20*Math.sin(y/103)+8*Math.sin(y/25);}
@@ -50,22 +60,25 @@ export class Valley {
     const o={k,x,y,id:this.next++,v:variant,growth:1};
     if(isTree(k)||k==='rock')o.stock=k==='rock'?9:6;
     if(k==='person'){
-      const i=this.people.length;
+      let i=this.people.length;
+      while(this.people.some(p=>p.name===names[i%names.length]+(i>=names.length?floor(i/names.length)+1:'')))i++;
       Object.assign(o,{name:names[i%names.length]+(i>=names.length?floor(i/names.length)+1:''),v:i%8,energy:70+this.random()*29,food:55+this.random()*40,job:null,priority:'all',path:[],wait:.5+this.random()*2,move:0,face:1,thought:0});
-      this.people.push(o);
+      initPerson(this,o);this.people.push(o);
     }else if(isAnimal(k)){
       Object.assign(o,{wait:this.random()*5,move:0,face:1,path:[]});
       this.animals.push(o);
     }else this.objects.push(o);
     return o;
   }
+  original(i){
+    const x=X(i),y=Y(i),e=this.elevation(x,y);
+    if(y===8&&x>=-264&&x<=-152)return 'bridge';
+    return e<0?'water':e<7?'sand':this.road(x,y)<0?'road':'grass';
+  }
   populate(){
     const r=this.random;
-    for(let i=0;i<W*H;i++){
-      const x=X(i),y=Y(i),e=this.elevation(x,y);
-      this.ground[i]=e<0?'water':e<7?'sand':this.road(x,y)<0?'road':'grass';
-      if(y===8&&x>=-264&&x<=-152)this.ground[i]='bridge';
-    }
+    for(let i=0;i<W*H;i++)this.ground[i]=this.original(i);
+    
     const put=(...args)=>this.add(...args);
     put('home',-95,-33,0);put('home',-20,-69,1);put('home',64,97,0);
     put('mill',150,-26);put('camp',0,11);
@@ -115,14 +128,16 @@ export class Valley {
     this.event('people','8 位村民在风铃谷安家',162);
     this.event('wheat3','东边的麦田成熟了');
   }
-  event(icon,msg,time=this.t){
+  event(icon,msg,time=this.t,tx){
+    if(tx)return tx.unshift(this.log,{t:time,icon,msg},60);
     this.log.unshift({t:time,icon,msg});this.log.length=Math.min(this.log.length,60);
   }
   index(){
     this.block=new Uint8Array(W*H);
-    this.byId=new Map();this.byType={};
+    this.growing=new Set();this.byId=new Map();this.byType={};
     for(let i=0;i<W*H;i++)if(this.ground[i]==='water')this.block[i]=1;
     for(const o of this.objects){
+      if(o.growth<1)this.growing.add(o);
       this.byId.set(o.id,o);(this.byType[o.k]??=[]).push(o);
       if(['home','mill','camp','fence','tree','pine','rock'].includes(o.k)&&o.growth>.4){
         const n=widthInTiles(o.k),i=cell(o.x,o.y-(n||o.k==='fence'?0:3));
@@ -131,13 +146,13 @@ export class Valley {
     }
   }
   list(k){return this.byType[k]||[];}
-  capacity(){return 3*this.list('home').length;}
+  capacity(){return B.housing*this.list('home').length;}
   // Breadth-first routing reaches the closest accessible approach to the chosen object.
   route(a,b,near=true){ return route(this,a,b,near); }
   cancel(p){
     p.job=null;p.path=[];p.wait=0;p.move=0;p.target=null;p.site=null;p.thought=0;
   }
-  replan(){
+  replan(tx){
     this.index();
     for(const a of [...this.people,...this.animals]){
       if(this.block[cell(a.x,a.y)]){
@@ -146,9 +161,9 @@ export class Valley {
           let d=(X(i)-a.x)**2+(Y(i)-a.y)**2;
           if(d<min){min=d;best=i;}
         }
-        if(best>=0){a.x=X(best);a.y=Y(best);this.cancel(a);}
+        if(best>=0){tx?.actor(a);a.x=X(best);a.y=Y(best);this.cancel(a);}
       }
-      if(a.path.some(i=>this.block[i])||a.target&&!this.byId.has(a.target)&&a.job!=='chat'||a.site&&this.block[cell(a.site.x,a.site.y)])this.cancel(a);
+      if(a.path.some(i=>this.block[i])||a.target&&!this.byId.has(a.target)&&a.job!=='chat'||a.site&&this.block[cell(a.site.x,a.site.y)]){tx?.actor(a);this.cancel(a);}
     }
     this.changed();
   }
@@ -163,9 +178,9 @@ export class Valley {
     const d=radius(k);
     return !this.objects.some(o=>Math.abs(o.x-x)<radius(o.k)+d&&Math.abs(o.y-y)<(radius(o.k)+d)*.85);
   }
-  newSite(k,p){
+  newSite(k,p,r=this.random){
     const candidates=k==='home'?[[-72,88],[88,-40],[216,136],[-104,-152],[-328,8],[24,152]]:[];
-    for(let r=0;r<70;r++)candidates.push([p.x+(this.random()-.5)*420,p.y+(this.random()-.5)*340]);
+    for(let n=0;n<70;n++)candidates.push([p.x+(r()-.5)*420,p.y+(r()-.5)*340]);
     for(const [x,y] of candidates){
       const i=cell(x,y),a=X(i),b=Y(i);
       if(this.ground[i]==='grass'&&this.road(a,b)>6&&this.valid(k,a,b))return {k,x:a,y:b};
@@ -177,31 +192,40 @@ export class Valley {
       const x=a.x+(this.random()-.5)*2*reach,y=a.y+(this.random()-.5)*reach*1.5;
       const i=cell(x,y);
       if(!this.block[i]){
-        const path=this.route(a,{x,y},false);
+        const path=route(this,a,{x,y},false,Math.floor(reach/6));
         if(path&&path.length<=reach/6){a.path=path;break;}
       }
     }
     a.wait=3+this.random()*6;
   }
+  scoreOptions(p){ return scoreOptions(this,p); }
   choose(p){ return choose(this,p); }
   finish(p){ return finish(this,p); }
   advance(dt){
+    this.remainder+=dt;
+    while(this.remainder+1e-10>=B.step){
+      this.remainder=Math.max(0,this.remainder-B.step);
+      this.step(B.step);
+    }
+  }
+  step(dt){
     this.t+=dt;this.cooldown-=dt;this.rain=Math.max(0,this.rain-dt);this.arrival+=dt;
-    for(const o of this.objects){
-      if(o.growth>=1)continue;
+    if(this.t%B.wishInterval<dt)ask(this);
+    for(const o of this.growing){
+      if(o.growth>=1){this.growing.delete(o);continue;}
       const before=o.growth;
-      o.growth=Math.min(1,o.growth+dt*(this.rain>0?2.5:1)/(o.k==='wheat'?85:o.k==='bush'?130:230));
+      o.growth=Math.min(1,o.growth+dt*(this.rain>0?B.rainBonus:1)/(B.growth[o.k]??B.growth.other));
       if(before<=.4&&o.growth>.4&&(isTree(o.k)||o.k==='rock'))this.replan();
     }
     for(const a of [...this.people,...this.animals]){
       const human=a.k==='person';
       if(human){
-        a.food=Math.max(0,a.food-dt*.39);a.energy=Math.max(0,a.energy-dt*(a.path.length?.42:.24));
+        a.food=Math.max(0,a.food-dt*B.hunger);a.energy=Math.max(0,a.energy-dt*(B.fatigue[+!!a.path.length]));
         a.thought=Math.max(0,a.thought-dt);
       }
       if(a.path.length){
         const i=a.path[0],dx=X(i)-a.x,dy=Y(i)-a.y,d=Math.hypot(dx,dy);
-        const step=dt*(human?(a.energy<10||a.food<15?9:18):a.k==='rabbit'?22:9)*(this.ground[i]==='road'?1.24:1);
+        const step=dt*(human?(a.energy<10||a.food<15?9:B.speed):a.k==='rabbit'?22:9)*(this.ground[i]==='road'?B.road:1);
         a.move+=step;if(dx)a.face=dx<0?-1:1;a.back=dy<-1;
         if(d<=step){a.x=X(i);a.y=Y(i);a.path.shift();}
         else{a.x+=dx*step/d;a.y+=dy*step/d;}
@@ -219,8 +243,5 @@ export class Valley {
       this.arrival=0;this.store.food-=3;this.event('people',p.name+'搬进了风铃谷');this.emit(p,'heart','');this.replan();
     }
   }
-  snapshot(){
-    const {seed,next,t,rain,people,objects,animals,log,store,goal,cooldown,arrival,ground,edits}=this;
-    return {version:1,seed,next,t,rain,people,objects,animals,log,store,goal,cooldown,arrival,ground,edits};
-  }
+  snapshot(){return snapshot(this)}
 }

@@ -1,3 +1,6 @@
+import { saveKey } from './sim/save.js'
+import { inspector } from './ui/inspector.js'
+import { price } from './sim/commands.js'
 import { W, H, MX, MY, floor, round, clamp, cell, X, Y, dist, labels, pictures, clockText, day, isAnimal, widthInTiles } from './sim/grid.js'
 import { Art } from './art/sprites.js'
 import { Valley } from './sim/valley.js'
@@ -22,7 +25,7 @@ const shapes={
 };
 const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+shapes[k]+'"/></svg>';
 const canvas=$('#world'),c=canvas.getContext('2d',{alpha:false}),map=$('#map'),mc=map.getContext('2d');
-const saveKey='windvale-game-1';
+
 let sim,ground,particles=[],visible=[];
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
@@ -30,6 +33,7 @@ let sound=false,audioCtx,nextNote=0,note=0;
 function loadGame(data,seed=571){
   sim=new Valley(seed,data);ground=new Ground(sim);particles=[];
   sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
+  sim.redraw=cells=>ground.refresh(cells);
   sim.changed=()=>ground.map();
   cx=cy=0;z=1;selected=null;follow=false;
   resize();$('#detail').hidden=true;
@@ -88,7 +92,7 @@ function setTool(n){
 function options(){
   const el=$('#options'),items=tools[tool][2];
   el.hidden=items.length<2&&!paintable();
-  let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+'</button>').join(''):'';
+  let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+(price(sim,k)?' · '+price(sim,k):'')+'</button>').join(''):'';
   if(paintable()){
     if(html)html+='<i class="sep"></i>';
     for(const size of [1,3,5])html+='<button class="brush '+(brush===size?'active':'')+'" data-size="'+size+'" title="'+size+' × '+size+'" aria-label="'+size+' 格画笔"><i style="width:'+(size*2+4)+'px;height:'+(size*2+4)+'px"></i></button>';
@@ -100,7 +104,7 @@ function updateHUD(){
   $('#time').textContent='第 '+day(sim.t)+' 天   '+clockText(sim.t);
   const weather=sim.rain>0?'cloud':sim.t%480>390||sim.t%480<116?'moon':'sun';
   if($('#weather').getAttribute('src')!==src(weather))$('#weather').src=src(weather);
-  const amounts=[sim.people.length,sim.store.food,sim.store.wood,sim.store.stone];
+  const amounts=[sim.people.length,sim.store.food,sim.store.wood,sim.store.stone,sim.faith];
   document.querySelectorAll('#resources b').forEach((b,i)=>b.textContent=amounts[i]);
   if(sim.log[0]!==priorLog){
     priorLog=sim.log[0];$('#recent').innerHTML=sim.log.slice(0,3).map(e=>entry(icon,e)).join('');
@@ -115,10 +119,9 @@ function init(){
   $('#resources').innerHTML=resources.map(([id,name])=>'<span title="'+name+'">'+icon(id)+'<b></b></span>').join('');
   let data;
   try{data=JSON.parse(localStorage.getItem(saveKey));}catch{}
-  loadGame(data?.version===1?data:null);
+  loadGame([1,2].includes(data?.version)?data:null);
   setTool(0);setSpeed(1);updateHUD();render();
 }
-init();
 const panel=$('#panel'),detail=$('#detail');
 const heading=(id,title)=>'<h2>'+icon(id)+title+'<button class="close" data-action="close" aria-label="关闭">'+svg('close')+'</button></h2>';
 const btn=(text,action,active=false)=>'<button class="btn '+(active?'active':'')+'" data-action="'+action+'">'+text+'</button>';
@@ -131,14 +134,17 @@ function inspect(p){
   const person=p.k==='person',animal=isAnimal(p.k);
   detail.innerHTML=heading(person?portraits(p):pictures[p.k],person?p.name:labels[p.k])+
     '<div id="stats"></div>'+(person?'<h3>优先任务</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
-    (animal||person?'<div class="rule"></div>'+row(btn('跟随视角','follow')):'');
+    (animal||person?'<div class="rule"></div>'+row(btn('跟随视角','follow')):'')+(person?'<section id="thinking"></section>':'');
   updateHUD();
 }
 function updateDetail(){
   const p=selected;
   if(p.k==='person'){
-    $('#stats').innerHTML=meter('饱腹',p.food,'#ffb651')+meter('体力',p.energy,'#95d465')+
+    $('#stats').innerHTML=meter('饱腹',p.food,'#ffb651')+meter('体力',p.energy,'#95d465')+meter('心情',p.mood,'#ff9195')+
+    '<p>'+p.traits.join(' · ')+'</p>'+p.wishes.map(w=>'<p>祈愿 · '+w.text+'</p>').join('')+
     '<div class="inset"><strong>'+task(p)+'</strong><p>'+(p.job?p.reason:'看看周围有什么需要帮忙的。')+'</p></div>';
+    const info=$('#thinking')
+    info.innerHTML=inspector(sim,p)+'<h3>最近的记忆</h3>'+p.memory.slice(0,5).map(m=>'<p>'+m.text+'</p>').join('')
   }else{
     const desc={
       wheat:'成熟后村民可以收割，每次收获 4 份食物。',bush:'果实成熟后可采集 2 份食物。',
@@ -158,6 +164,7 @@ function showPanel(screen){
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
+      (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free)):'')+
       '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
       row(btn('手动存档','save'),btn('读取存档','restore'),btn('新世界','new'))+
       '<div class="rule"></div>'+row(btn('玩法说明','help'),btn('继续游戏','close',true));
@@ -175,7 +182,7 @@ function showPanel(screen){
   }
   if(screen==='village'){
     html=heading('people','风铃谷')+'<p>第 '+day(sim.t)+' 天　'+clockText(sim.t)+'　·　居民 '+sim.people.length+'　·　床位 '+sim.capacity()+'</p>'+
-      '<div class="inset">'+row(...resources.slice(1).map(([id,n],i)=>'<span>'+icon(id)+' '+n+' '+[sim.store.food,sim.store.wood,sim.store.stone][i]+'</span>'))+'</div>'+
+      '<div class="inset">'+row(...resources.slice(1).map(([id,n],i)=>'<span>'+icon(id)+' '+n+' '+[sim.store.food,sim.store.wood,sim.store.stone,sim.faith][i]+'</span>'))+'</div>'+
       '<h3>全村优先任务</h3>'+priorities(sim.goal)+'<p>单独安排过任务的居民会保留个人目标。</p>'+
       '<h3>居民名册</h3><div class="list">'+sim.people.map(p=>'<button data-action="see-'+p.id+'">'+icon(portraits(p))+p.name+'<span>'+task(p)+'　›</span></button>').join('')+'</div>';
   }
@@ -194,20 +201,24 @@ function save(manual=false){
 function readManual(){
   try{return JSON.parse(localStorage.getItem(saveKey+'-manual'));}catch{return null;}
 }
-const undo=[];
-function remember(){
-  undo.push(JSON.stringify(sim.snapshot()));
-  if(undo.length>10)undo.shift();
+function act(cmd,group){
+  const result=sim.commands.execute(cmd,group)
+  if(!result.ok)toast(result.error)
+  updateHUD()
+  return result.ok
 }
 function rewind(){
-  if(!undo.length){toast('没有可撤销的改造');return;}
-  const old=[cx,cy,z];
-  loadGame(JSON.parse(undo.pop()));[cx,cy,z]=old;resize();updateHUD();toast('已回到上一次改造前');
+  if(!sim.commands.undo()){toast('没有可撤销的改造');return;}
+  if(selected)inspect(sim.people.includes(selected)||sim.objects.includes(selected)||sim.animals.includes(selected)?selected:null)
+  updateHUD();toast('已撤销上一次改造');
 }
 function handleAction(e){
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
   if(action==='close'){if(panel.open)panel.close();else inspect(null);}
+  else if(action==='free'){
+    act({type:'setting',key:action,value:!sim.settings[action]});options();showPanel('settings')
+  }
   else if(action==='follow'){follow=!follow;b.classList.toggle('active',follow);b.textContent=follow?'停止跟随':'跟随视角';}
   else if(action==='sound'){toggleSound();showPanel('settings');}
   else if(action==='thoughts'){showThoughts=!showThoughts;showPanel('settings');}
@@ -216,7 +227,7 @@ function handleAction(e){
     const ok=save(true);panel.close();toast(ok?'手动存档已保存':'浏览器存储空间不足或不可用');
   }else if(action.startsWith('confirm-')){
     const data=action==='confirm-restore'?readManual():null;
-    panel.close();loadGame(data,1+floor(Math.random()*999999));undo.length=0;setTool(0);setSpeed(1);updateHUD();save();
+    panel.close();loadGame(data,1+floor(Math.random()*999999));setTool(0);setSpeed(1);updateHUD();save();
     toast(data?'已读取手动存档':'新的风铃谷已生成');
   }else if(action.startsWith('see-')){
     const p=sim.people.find(a=>a.id===+action.slice(4));
@@ -224,13 +235,9 @@ function handleAction(e){
   }else if(action.startsWith('goal-')){
     const k=action.slice(5);
     if(panel.open){
-      sim.goal=k;
-      for(const p of sim.people)if(p.priority==='all')sim.cancel(p);
-      sim.event('people',k==='all'?'村民恢复自主安排':k==='build'?'全村优先建造房屋':'全村优先采集'+labels[k]);
-      showPanel('village');
+      act({type:'goal',value:k});showPanel('village');
     }else if(selected){
-      selected.priority=k;sim.cancel(selected);$('#goals').innerHTML=priorities(k);
-      sim.event(portraits(selected),selected.name+'的优先任务改为'+labels[k]);updateHUD();
+      act({type:'priority',id:selected.id,value:k});$('#goals').innerHTML=priorities(k)
     }
   }else showPanel(action);
 }
@@ -259,6 +266,7 @@ function music(){
     nextNote=audioCtx.currentTime+([.62,.62,.6,1.7][note%4]);note=(note+1)%tune.length;
   }
 }
+init();
 panel.addEventListener('click',e=>{
   if(e.target===panel){
     const r=panel.getBoundingClientRect();
@@ -283,9 +291,7 @@ $('#options').onclick=e=>{
   if(b.dataset.mode){
     mode=b.dataset.mode;brush=1;
     if(mode==='rain'||mode==='sun'){
-      remember();sim.rain=mode==='rain'?65:0;
-      sim.event(pictures[mode],sim.rain?'开始下雨，作物加速生长':'天空放晴了');
-      toast(sim.rain?'开始降雨 · 作物加速生长':'已切换为晴天');updateHUD();
+      if(act({type:mode}))toast(sim.rain?'开始降雨 · 作物加速生长':'已切换为晴天')
     }
   }else if(b.dataset.size)brush=+b.dataset.size;
   options();
@@ -311,20 +317,11 @@ function hover(e){
   hint.style.left=clamp(e.clientX,hint.offsetWidth/2+4,innerWidth-hint.offsetWidth/2-4)+'px';
   hint.style.top=Math.max(e.clientY-23,60)+'px';
 }
-function removeAt(i,under){
-  const x=X(i),y=Y(i),touches=o=>under?o===under:cell(o.x,o.y)===i||widthInTiles(o.k)&&Math.abs(o.x-x)<23&&Math.abs(o.y-y+9)<20;
-  sim.objects=sim.objects.filter(o=>{
-    if(!touches(o))return true;
-    if(o.k==='wheat'){ground.fields.delete(cell(o.x,o.y));ground.change(cell(o.x,o.y));}
-    return false;
-  });
-  if(mode==='erase')sim.animals=sim.animals.filter(o=>!touches(o));
-}
 function paint(pt){
   if(!stroke||stroke.pan)return;
   const target=cell(pt.x,pt.y);
   if(stroke.last===target)return;
-  let dirty=false;
+  const cells=[];
   const prev=stroke.last??target,steps=paintable()?Math.max(Math.abs(X(prev)-X(target)),Math.abs(Y(prev)-Y(target)))/16:0;
   stroke.last=target;
   for(let s=0;s<=steps;s++){
@@ -335,38 +332,13 @@ function paint(pt){
       const i=t+dx+dy*W,x=X(i),y=Y(i);
       if(i<0||i>=W*H||Math.abs(i%W-t%W)>rad||stroke.touched.has(i))continue;
       stroke.touched.add(i);
-      if(!paintable()&&!['rain','sun'].includes(mode)){
-        if(!sim.valid(mode,x,y)||(sim.ground[i]==='bridge'&&!isAnimal(mode)&&mode!=='person')){
-          if(!stroke.made)toast('这里放不下，请选择空地');continue;
-        }
-        if((mode==='person'&&sim.people.length>=64)||(isAnimal(mode)&&sim.animals.length>=160)){toast('生物数量已达上限');continue;}
-      }
-      if(!stroke.made){remember();stroke.made=true;chime(520,.06,.17);}
-      dirty=true;
-      if(mode==='grow'){
-        for(const o of sim.objects)if(Math.hypot(o.x-x,o.y-y)<32+rad*14)o.growth=1;
-        if(dx===0&&dy===0)sim.emit({x,y},'sprout','');
-      }else if(mode==='rain'||mode==='sun'){
-        sim.rain=mode==='rain'?65:0;
-      }else if(mode==='erase'){
-        const obj=brush===1&&i===target?hit(pt):null;
-        removeAt(i,obj&&obj.k!=='person'?obj:null);
-        if(sim.ground[i]==='bridge'){
-          sim.ground[i]=sim.edits[i]=sim.elevation(x,y)<0?'water':'grass';
-          ground.change(i,true);ground.redetail(i);
-        }
-      }else if(paintable()){
-        if(mode==='water'||mode==='bridge')removeAt(i);
-        sim.ground[i]=sim.edits[i]=mode;
-        ground.change(i,true);ground.redetail(i);
-      }else{
-        const o=sim.add(mode,x,y,mode==='tree'?floor(sim.random()*5):mode==='home'?floor(sim.random()*3):0);
-        if(mode==='person')sim.event('people',o.name+'加入了村庄');
-        if(mode==='wheat'){ground.fields.add(i);ground.change(i);}
-      }
+      cells.push(i)
     }
   }
-  if(dirty){sim.replan();updateHUD();}
+  const o=mode==='erase'&&brush===1&&cells.length===1?hit(pt):null
+  if(cells.length&&act({type:mode,cells,radius:(brush-1)/2,hit:o?.k==='person'?null:o?.id},stroke)&&!stroke.made){
+    stroke.made=true;chime(520,.06,.17)
+  }
 }
 function release(e){
   if(!pointers.has(e.pointerId))return;
@@ -427,7 +399,7 @@ window.addEventListener('keydown',e=>{
   else if(code==='escape'){if(selected)inspect(null);else setTool(0);}
   else if(/^[1-9]$/.test(code))setTool(+code-1);
   else if(code==='h')$('#home').click();
-  else if(code==='z'&&!e.repeat){e.preventDefault();rewind();}
+  else if(code==='z'&&!e.shiftKey&&!e.repeat){e.preventDefault();rewind();}
   else if(code==='+'||code==='=')zoom(1.2);
   else if(code==='-')zoom(1/1.2);
   else if(code==='?')showPanel('help');

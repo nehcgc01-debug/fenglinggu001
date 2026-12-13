@@ -127,12 +127,28 @@ export class Ground {
         if(r()<.33){box(x,y-3,3,2,'#ffacbb');box(x+1,y-4,1,2,'#ffedf0');}
       }
     }
+    this.pristine=surface(MX*2,MY*2)
+    this.pristine.getContext('2d').drawImage(this.detail,0,0)
     for(const i of Object.keys(this.sim.edits))this.redetail(+i);
   }
   redetail(i){
     const x=X(i)+MX-8,y=Y(i)+MY-8,c=this.detail.getContext('2d');
-    c.clearRect(x,y,16,16);c.fillStyle='#fff4b54a';
+    c.clearRect(x,y,16,16);
+    if(this.sim.ground[i]==='water'||this.fields.has(i))return
+    if(!this.sim.edits[i]){c.drawImage(this.pristine,x,y,T,T,x,y,T,T);return}
+    c.fillStyle=this.sim.ground[i]==='grass'?'#58883c66':'#fff4b54a';
     for(let n=0;n<6;n++)c.fillRect(x+floor(hash2(i,n)*14),y+floor(hash2(n,i)*16),2,1);
+  }
+  refresh(cells){
+    const dirty=new Set(cells)
+    for(const i of cells){
+      if(this.sim.list('wheat').some(o=>cell(o.x,o.y)===i))this.fields.add(i)
+      else this.fields.delete(i)
+      if(this.sim.edits[i]==='water')this.touchedWater.add(i)
+      else this.touchedWater.delete(i)
+      for(const j of [i-1,i+1,i-W,i+W])if(this.sim.edits[j]==='water')dirty.add(j)
+    }
+    for(const i of dirty)this.change(i)
   }
   change(i){
     this.repaint(X(i)+MX-8,Y(i)+MY-8,T,T);this.redetail(i);

@@ -1,56 +1,90 @@
-import { dist, jobs, isTree } from '../sim/grid.js'
-export function choose(sim,p){
-    const r=sim.random,S=sim.store,N=sim.people.length,options=[];
-    const priority=p.priority==='all'?sim.goal:p.priority;
-    const night=sim.t%480>398||sim.t%480<105;
-    const reserved=new Set(sim.people.map(a=>a.target));
-    const suggest=(job,b,score,reason,kind='',time=5)=>{
-      if(!b)return;
-      if(kind&&kind===priority){score+=115;reason=p.priority==='all'?'响应村庄的共同目标':'按你的安排优先工作';}
-      options.push({job,b,score:score-dist(p,b)*.22+r()*16,reason,time});
-    };
-    if(p.food<57&&S.food>0)suggest('eat',p,p.food<32?360:112,'饿了，从背包里拿点食物','',3);
-    if(p.energy<35||night&&p.energy<83){
-      const score=p.energy<20?350:night?245:106;
-      for(const o of sim.list('home'))suggest('sleep',o,score,night?'天黑了，回家睡一觉':'累了，回小屋休息','',10);
-      suggest('sleep',p,score-47,'找个空地歇歇脚','',14);
-    }
-    const foodNeed=S.food<2*N?116:S.food<6*N?60:13;
-    const critical=p.food<32&&S.food===0?300:0;
-    for(const o of sim.objects){
-      if(reserved.has(o.id)||Math.abs(o.x-p.x)>385||Math.abs(o.y-p.y)>330)continue;
-      const ready=o.growth>=.85;
-      if((o.k==='wheat'||o.k==='bush')&&(S.food<8*N||priority==='food')){
-        if(ready)suggest(o.k==='wheat'?'reap':'pick',o,foodNeed+critical+(p.v%4===0?23:0),S.food<2*N?'村里的食物不够了':'趁作物成熟，补充粮仓','food',5);
-        else if(o.k==='wheat'&&o.growth<.6)suggest('tend',o,foodNeed*.64+18,'给麦苗浇水，让它快些长大','food',6);
-      }
-      if(isTree(o.k)&&ready&&(S.wood<80||priority==='wood'))suggest('chop',o,(S.wood<30?67:S.wood<60?38:5)+(p.v%4===1?21:0),'储备木材，用来盖新房','wood',8);
-      if(o.k==='rock'&&ready&&(S.stone<48||priority==='stone'))suggest('mine',o,(S.stone<16?61:S.stone<35?36:4)+(p.v%4===2?24:0),'村庄需要石料修建地基','stone',8);
-    }
-    if((sim.capacity()<=N+1||priority==='build')&&S.wood>=18&&S.stone>=8&&sim.cooldown<=0&&!sim.people.some(q=>q.job==='build')){
-      suggest('build',sim.newSite('home',p),93,'用 18 木材和 8 石料扩建村庄','build',15);
-    }else if(priority==='build'){
-      for(const o of options)if((S.wood<18&&o.job==='chop')||(S.stone<8&&o.job==='mine')){o.score+=99;o.reason='为新房准备材料';}
-    }
-    if(r()<.12&&sim.list('tree').length<390&&sim.list('tree').length+sim.list('pine').length<660)suggest('plant',sim.newSite('tree',p),50,'补种树木，留给以后的村民','wood',5);
-    const other=sim.people.filter(q=>q!==p&&dist(q,p)<90).sort((a,b)=>dist(p,a)-dist(p,b))[0];
-    if(other&&r()<.46)suggest('chat',other,47,'去和'+other.name+'聊聊近况','',5);
-    options.push({job:'walk',score:20+r()*21,reason:'附近不忙，四处转转'});
-    options.sort((a,b)=>b.score-a.score);
-    for(const o of options){
-      if(o.job==='walk'){sim.wander(p,62);}
-      else{
-        const path=o.b===p?[]:sim.route(p,o.b);
-        if(!path||path.length>50)continue;
-        p.path=path;p.wait=o.time;
-        if(o.b!==p){
-          if(o.b.id)p.target=o.b.id;else p.site=o.b;
-        }
-      }
-      p.job=o.job;p.reason=o.reason;
-      if(!p.thought&&p.job!=='walk'&&r()<.7&&sim.people.filter(q=>q.thought>0).length<2){
-        p.thought=4;p.idea=jobs[p.job][1];
-      }
-      break;
-    }
+import { B } from '../content/balance.js'
+import { traits } from '../content/characters.js'
+import { dist,isTree,jobs } from './grid.js'
+import { rng } from './rng.js'
+import { route } from './path.js'
+
+const shortage='资源不足',taken='已被别人预约',far='路程太远或不通'
+export function scoreOptions(s,p){
+  // Use a local stream so opening the inspector never changes the next decision.
+  const r=rng(s.seed+Math.imul(p.id,31)+Math.imul(s.decisions,1013))
+  const options=[],N=s.people.length,S=s.store
+  const goal=p.priority==='all'?s.goal:p.priority
+  const night=s.t%B.day>398||s.t%B.day<105
+  const reserved=new Set(s.people.map(q=>q.target))
+  function offer(job,b,need,resource,reason,kind='',time=5,blocked='',story=0){
+    const preference=kind===goal?B.priority:0
+    if(preference&&!story)reason=(p.priority==='all'?'全村一起努力 · ':'记得你的安排 · ')+reason
+    const parts={need,resource,distance:b?-Math.round(dist(p,b)*B.distance):0,preference,
+      trait:p.traits.reduce((v,k)=>v+(traits[k][job]??0),0),story,random:Math.floor(r()*B.jitter)}
+    const score=Object.values(parts).reduce((a,b)=>a+b,0)
+    options.push({job,b,parts,score,reason,time,blocked:blocked||(!b?far:'')})
   }
+  const hungry=p.food<57
+  offer('eat',p,p.food<32?360:hungry?112:0,0,'肚子饿了，吃点东西','',3,!S.food?shortage:!hungry?'还不饿':'')
+  const tired=p.energy<35||night&&p.energy<83
+  const sleep=p.energy<20?350:night?245:106
+  for(const o of s.list('home'))if(tired)offer('sleep',o,sleep,0,'回屋睡个好觉','',10)
+  offer('sleep',p,tired?sleep-47:0,0,'找个空地歇歇脚','',14,tired?'':'还很精神')
+
+  // Each work type bids with the nearest available and the nearest reserved target.
+  const best={},distance={}
+  const food=S.food<B.foodTarget*N||goal==='food',wood=S.wood<B.woodTarget||goal==='wood',stone=S.stone<B.stoneTarget||goal==='stone'
+  for(const o of s.objects){
+    const dx=o.x-p.x,dy=o.y-p.y
+    if(Math.abs(dx)>385||Math.abs(dy)>330)continue
+    const k=o.k,ready=o.growth>=B.ready
+    let job
+    if(food&&k==='wheat'&&(ready||o.growth<.6))job=ready?'reap':'tend'
+    else if(food&&k==='bush'&&ready)job='pick'
+    else if(wood&&isTree(k)&&ready)job='chop'
+    else if(stone&&k==='rock'&&ready)job='mine'
+    else continue
+    const key=reserved.has(o.id)?job+'!':job,d=dx*dx+dy*dy
+    if(!(key in best)||d<distance[key]){best[key]=o;distance[key]=d}
+  }
+  const grain=S.food<2*N?116:S.food<6*N?60:13
+  for(const [job,kind,reason,value,time] of [
+    ['pick','food','去摘成熟的浆果',grain,5],['reap','food','趁天晴，把麦子收回来',grain,5],
+    ['tend','food','给麦苗浇水',Math.round(grain*.64)+18,6],
+    ['chop','wood','多备些木材',S.wood<30?67:38,8],['mine','stone','备石料，打地基',S.stone<16?61:36,8]]){
+    if(!best[job]&&!best[job+'!'])continue
+    const need=kind==='food'&&p.food<32&&!S.food?300:0
+    if(best[job])offer(job,best[job],need,value,reason,kind,time)
+    if(best[job+'!'])offer(job,best[job+'!'],need,value,reason,kind,time,taken)
+  }
+  const building=S.wood<B.houseWood||S.stone<B.houseStone?shortage:s.people.some(q=>q.job==='build')?taken:
+    s.cooldown>0?'等木料干透':s.capacity()>N+1&&goal!=='build'?'还有空床':''
+  offer('build',!building&&s.newSite('home',p,r),0,93,'给新邻居盖间小屋','build',15,building)
+  if(r()<.12&&s.list('tree').length<390&&s.list('tree').length+s.list('pine').length<660)
+    offer('plant',s.newSite('tree',p,r),0,50,'补种一棵树','wood')
+  let friend,nearest=90
+  for(const q of s.people)if(q!==p&&dist(p,q)<nearest){friend=q;nearest=dist(p,q)}
+  if(friend&&r()<.46)offer('chat',friend,47,0,'和'+friend.name+'聊聊近况')
+  offer('walk',p,20,0,'附近不忙，四处转转')
+  return options.sort((a,b)=>Number(!!a.blocked)-Number(!!b.blocked)||b.score-a.score)
+}
+export function choose(s,p){
+  const options=scoreOptions(s,p)
+  s.decisions++
+  for(const o of options){
+    if(o.blocked)continue
+    const path=o.b===p?[]:route(s,p,o.b,true,B.maxPath)
+    if(!path){o.blocked=far;continue}
+    if(o.job==='walk')s.wander(p,62)
+    else{
+      p.path=path;p.wait=o.time
+      if(o.b!==p){
+        if(o.b.id)p.target=o.b.id
+        else p.site=o.b
+      }
+    }
+    p.job=o.job;p.reason=o.reason
+    s.choices.set(p.id,{options,winner:o})
+    s.onChoose(p,o)
+    if(!p.thought&&p.job!=='walk'&&s.random()<.7&&s.people.filter(q=>q.thought>0).length<2){
+      p.thought=4;p.idea=jobs[p.job][1]
+    }
+    return o
+  }
+}

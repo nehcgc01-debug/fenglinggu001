@@ -82,7 +82,7 @@ function thought(p,t){
   const x=round(p.x),y=round(p.y-43+Math.sin(t*3+p.id));
   box(x-8,y,17,15,'#452e29');box(x-10,y+2,21,11,'#452e29');box(x-1,y+15,5,2,'#452e29');box(x,y+17,2,2,'#452e29');
   box(x-7,y+1,15,13,'#fffbdc');box(x-9,y+3,19,9,'#fffbdc');box(x,y+14,3,2,'#fffbdc');
-  drawImg(p.idea,x,y+13,12,11);
+  drawImg(p.wishes[0]?.icon??p.idea,x,y+13,12,11);
 }
 function ring(x,y,w,h,col){
   for(let i of [-1,1])for(let j of [-1,1]){
@@ -130,7 +130,7 @@ function ring(x,y,w,h,col){
       box(x,y,1,4,'#cff9ff9e');box(x+1,y+4,1,3,'#cff9ff7a');
     }
   }
-  if(showThoughts)for(const p of sim.people)if(p.thought>0&&p!==selected)thought(p,t);
+  if(showThoughts)for(const p of sim.people)if((p.wishes.length||p.thought>0)&&p!==selected)thought(p,t);
   if(selected){
     const img=Art[spriteOf(selected)];
     ring(selected.x,selected.y-img.height/2,round(img.width/2)+1,round(img.height/2)+1,'#ffef83');
