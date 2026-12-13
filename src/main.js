@@ -1,0 +1,458 @@
+import { W, H, MX, MY, floor, round, clamp, cell, X, Y, dist, labels, pictures, clockText, day, isAnimal, widthInTiles } from './sim/grid.js'
+import { Art } from './art/sprites.js'
+import { Valley } from './sim/valley.js'
+import { Ground } from './render/ground.js'
+import { drawWorld, spriteOf } from './render/world.js'
+import { tools } from './ui/tools.js'
+import { resources, entry } from './ui/hud.js'
+import { task, portraits, meter } from './ui/panels.js'
+'use strict';
+const $=q=>document.querySelector(q);
+const imageURLs={};
+function src(id){return imageURLs[id]??=Art[id].toDataURL();}
+function icon(id){return '<img alt="" src="'+src(id)+'">';}
+const shapes={
+  pause:'M4 3h6v18H4zM14 3h6v18h-6z',
+  play:'M5 2v20l16-10z',
+  gear:'M9 1h6v3l3 1 2-2 3 5-3 2v4l3 2-3 5-2-2-3 1v3H9v-3l-3-1-2 2-3-5 3-2v-4L1 8l3-5 2 2 3-1zM10 8v1H9v1H8v4h1v1h1v1h4v-1h1v-1h1v-4h-1V9h-1V8z',
+  sound:'M1 9h5l7-6v18l-7-6H1zM15 8h2v2h1v4h-1v2h-2zM18 5h2v2h2v2h1v6h-1v2h-2v2h-2v-3h2V8h-2z',
+  mute:'M1 9h5l7-6v18l-7-6H1zM15 9l2-2 3 3 2-2 2 2-2 2 2 2-2 2-2-2-3 3-2-2 3-3z',
+  home:'M10 1h4v3h3v2h2v2h1v2h3v4h-3v3h-2v2h-2v1h-2v3h-4v-3H7v-2H5v-2H4v-2H1v-4h3V7h2V5h2V4h2zM9 7v1H8v1H7v6h1v1h1v1h6v-1h1v-1h1V9h-1V8h-1V7zM10 10h4v4h-4z',
+  close:'M2 5l3-3 7 7 7-7 3 3-7 7 7 7-3 3-7-7-7 7-3-3 7-7z'
+};
+const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+shapes[k]+'"/></svg>';
+const canvas=$('#world'),c=canvas.getContext('2d',{alpha:false}),map=$('#map'),mc=map.getContext('2d');
+const saveKey='windvale-game-1';
+let sim,ground,particles=[],visible=[];
+let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
+let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
+let sound=false,audioCtx,nextNote=0,note=0;
+function loadGame(data,seed=571){
+  sim=new Valley(seed,data);ground=new Ground(sim);particles=[];
+  sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
+  sim.changed=()=>ground.map();
+  cx=cy=0;z=1;selected=null;follow=false;
+  resize();$('#detail').hidden=true;
+}
+function resize(){
+  scale=(innerWidth<650?1.29:clamp(Math.min(innerWidth/702,innerHeight/395),1.28,2.8))*z;
+  vw=canvas.width=Math.min(MX*2,round(innerWidth/scale));
+  vh=canvas.height=Math.min(MY*2,round(innerHeight/scale));
+  c.imageSmoothingEnabled=false;limitCamera();
+}
+function limitCamera(){
+  cx=clamp(cx,-MX+vw/2,MX-vw/2);cy=clamp(cy,-MY+vh/2,MY-vh/2);
+}
+function stopFollowing(){
+  if(follow){
+    const btn=detail.querySelector('[data-action="follow"]');
+    if(btn){btn.classList.remove('active');btn.textContent='跟随视角';}
+  }
+  follow=false;
+}
+function zoom(f,x=innerWidth/2,y=innerHeight/2){
+  stopFollowing();
+  const w=vw,h=vh;
+  z=clamp(z*f,Math.max(.58,innerWidth*1.01/(2*MX*scale/z),innerHeight*1.01/(2*MY*scale/z)),2.4);
+  resize();cx+=(w-vw)*(x/innerWidth-.5);cy+=(h-vh)*(y/innerHeight-.5);limitCamera();
+}
+function render(){
+  if(follow&&selected){
+    cx=selected.x;cy=selected.y-10;
+    if(innerWidth<=600)cy-=vh*.155;
+    limitCamera();
+  }
+  visible=drawWorld({c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
+}
+const keys=new Set(),pointers=new Map();
+let dragging=false,stroke=null,multi=0,toastTimer=0;
+function toast(s){
+  $('#toast').textContent=s;$('#toast').hidden=false;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,2150);
+}
+function setSpeed(n){
+  speed=n;if(n)lastSpeed=n;
+  $('#pause').innerHTML=svg(n?'pause':'play');
+  document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('chosen',+b.dataset.speed===n));
+}
+function paintable(){return ['grass','water','sand','road','bridge','erase','grow'].includes(mode);}
+function setTool(n){
+  tool=n;brush=1;mode=tools[n][2][0];
+  document.body.classList.toggle('paint',!!n);
+  canvas.classList.toggle('edit',!!n);
+  $('#hint').hidden=true;
+  if(n)inspect(null);
+  document.querySelectorAll('#tools button').forEach((b,i)=>{b.classList.toggle('active',n===i);b.setAttribute('aria-pressed',n===i);});
+  options();
+}
+function options(){
+  const el=$('#options'),items=tools[tool][2];
+  el.hidden=items.length<2&&!paintable();
+  let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+'</button>').join(''):'';
+  if(paintable()){
+    if(html)html+='<i class="sep"></i>';
+    for(const size of [1,3,5])html+='<button class="brush '+(brush===size?'active':'')+'" data-size="'+size+'" title="'+size+' × '+size+'" aria-label="'+size+' 格画笔"><i style="width:'+(size*2+4)+'px;height:'+(size*2+4)+'px"></i></button>';
+  }
+  el.innerHTML=html;
+}
+let priorLog='';
+function updateHUD(){
+  $('#time').textContent='第 '+day(sim.t)+' 天   '+clockText(sim.t);
+  const weather=sim.rain>0?'cloud':sim.t%480>390||sim.t%480<116?'moon':'sun';
+  if($('#weather').getAttribute('src')!==src(weather))$('#weather').src=src(weather);
+  const amounts=[sim.people.length,sim.store.food,sim.store.wood,sim.store.stone];
+  document.querySelectorAll('#resources b').forEach((b,i)=>b.textContent=amounts[i]);
+  if(sim.log[0]!==priorLog){
+    priorLog=sim.log[0];$('#recent').innerHTML=sim.log.slice(0,3).map(e=>entry(icon,e)).join('');
+  }
+  if(selected)updateDetail();
+  $('#feed').hidden=!showFeed||!!selected&&innerHeight<730;
+}
+function init(){
+  document.querySelectorAll('[data-img]').forEach(el=>el.src=src(el.dataset.img));
+  $('#home').innerHTML=svg('home');$('#audio').innerHTML=svg(sound?'sound':'mute');$('#settings').innerHTML=svg('gear');
+  $('#tools').innerHTML=tools.map(([name,id],i)=>'<button title="'+name+' ('+(i+1)+')"><kbd>'+(i+1)+'</kbd>'+icon(id)+'<span>'+name+'</span></button>').join('');
+  $('#resources').innerHTML=resources.map(([id,name])=>'<span title="'+name+'">'+icon(id)+'<b></b></span>').join('');
+  let data;
+  try{data=JSON.parse(localStorage.getItem(saveKey));}catch{}
+  loadGame(data?.version===1?data:null);
+  setTool(0);setSpeed(1);updateHUD();render();
+}
+init();
+const panel=$('#panel'),detail=$('#detail');
+const heading=(id,title)=>'<h2>'+icon(id)+title+'<button class="close" data-action="close" aria-label="关闭">'+svg('close')+'</button></h2>';
+const btn=(text,action,active=false)=>'<button class="btn '+(active?'active':'')+'" data-action="'+action+'">'+text+'</button>';
+const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
+const priorities=v=>row(...['all','food','wood','stone','build'].map(k=>btn(labels[k],'goal-'+k,k===v)));
+function inspect(p){
+  selected=p;follow=false;detail.hidden=!p;
+  if(!p){updateHUD();return;}
+  $('#hint').hidden=true;
+  const person=p.k==='person',animal=isAnimal(p.k);
+  detail.innerHTML=heading(person?portraits(p):pictures[p.k],person?p.name:labels[p.k])+
+    '<div id="stats"></div>'+(person?'<h3>优先任务</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
+    (animal||person?'<div class="rule"></div>'+row(btn('跟随视角','follow')):'');
+  updateHUD();
+}
+function updateDetail(){
+  const p=selected;
+  if(p.k==='person'){
+    $('#stats').innerHTML=meter('饱腹',p.food,'#ffb651')+meter('体力',p.energy,'#95d465')+
+    '<div class="inset"><strong>'+task(p)+'</strong><p>'+(p.job?p.reason:'看看周围有什么需要帮忙的。')+'</p></div>';
+  }else{
+    const desc={
+      wheat:'成熟后村民可以收割，每次收获 4 份食物。',bush:'果实成熟后可采集 2 份食物。',
+      rock:'村民从这里采集石料，耗尽后会逐渐恢复。',tree:'村民可以采集木材。树木耗尽后会重新生长。',pine:'常青的松树，为村庄提供木材。',
+      home:'可以容纳 3 位居民，还能让疲惫的村民恢复体力。',mill:'风车旁是村庄最早的农田。小麦和浆果是村民的主要食物。',camp:'夜幕降临时，篝火会照亮周围。',fence:'圈出田地或牧场，村民和动物会绕开它。',
+      chicken:'在村庄附近散步，喜欢成群活动。',rabbit:'在草地上蹦跳，喜欢探索林间空地。',sheep:'悠闲地在草地上漫步。'
+    };
+    let extra='';
+    if(p.stock!==undefined)extra='<p>可采集 '+(p.growth>=.85?p.stock:0)+' 次</p>';
+    if(['wheat','bush','tree','pine','rock'].includes(p.k))extra+=meter(p.growth>=.85?'成熟':'生长',p.growth*100,'#a7da52');
+    if(p.k==='home')extra='<p>村庄总床位 '+sim.people.length+' / '+sim.capacity()+'</p>';
+    $('#stats').innerHTML='<p>'+desc[p.k]+'</p>'+extra;
+  }
+}
+function showPanel(screen){
+  let html='';
+  if(screen==='settings'){
+    html=heading('grass','游戏设置')+
+      row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
+      '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
+      row(btn('手动存档','save'),btn('读取存档','restore'),btn('新世界','new'))+
+      '<div class="rule"></div>'+row(btn('玩法说明','help'),btn('继续游戏','close',true));
+  }
+  if(screen==='help'){
+    html=heading('book','玩法说明')+
+      '<h3>观察村民</h3><p>用观察工具点村民，查看他当前的打算、饱腹度和体力。点左上角的风铃谷，可以为全村设定优先任务。</p>'+
+      '<h3>改变世界</h3><p>选择底部工具，点击或拖动绘制。河水会阻断道路，用地形里的木桥连接两岸。清除可移走物件、动物和建筑，保留村民。</p>'+
+      '<h3>村庄成长</h3><p>村民会根据自身需求、资源储量和路程选择工作，急需吃饭或休息时会先照顾自己。每间房需要 18 木材和 8 石料，可容纳 3 人。空床和充足食物会吸引新居民。</p>'+
+      '<h3>视角与快捷键</h3><p>拖动空地平移，滚轮或双指缩放。右键拖动或 WASD 随时移动视野。1–9 切换工具，空格暂停，H 回到村庄，Esc 退出当前工具。Z 或 Ctrl + Z 撤销最近一次改造。</p>'+
+      row(btn('返回','settings'),btn('开始观察','close',true));
+  }
+  if(screen==='history'){
+    html=heading('book','世界动态')+'<div class="list">'+sim.log.map(e=>entry(icon,e,true)).join('')+'</div>';
+  }
+  if(screen==='village'){
+    html=heading('people','风铃谷')+'<p>第 '+day(sim.t)+' 天　'+clockText(sim.t)+'　·　居民 '+sim.people.length+'　·　床位 '+sim.capacity()+'</p>'+
+      '<div class="inset">'+row(...resources.slice(1).map(([id,n],i)=>'<span>'+icon(id)+' '+n+' '+[sim.store.food,sim.store.wood,sim.store.stone][i]+'</span>'))+'</div>'+
+      '<h3>全村优先任务</h3>'+priorities(sim.goal)+'<p>单独安排过任务的居民会保留个人目标。</p>'+
+      '<h3>居民名册</h3><div class="list">'+sim.people.map(p=>'<button data-action="see-'+p.id+'">'+icon(portraits(p))+p.name+'<span>'+task(p)+'　›</span></button>').join('')+'</div>';
+  }
+  if(screen==='new'||screen==='restore'){
+    if(screen==='restore'&&!readManual()){panel.close();toast('还没有手动存档');return;}
+    html=heading('grass',screen==='new'?'生成新世界':'读取存档')+'<p>这会替换当前的自动进度。手动存档仍会保留。</p><div class="rule"></div>'+row(btn('取消','settings'),btn('确认','confirm-'+screen,true));
+  }
+  panel.innerHTML=html;
+  if(!panel.open){keys.clear();panel.showModal();}
+  panel.scrollTop=0;
+}
+function save(manual=false){
+  try{localStorage.setItem(saveKey+(manual?'-manual':''),JSON.stringify(sim.snapshot()));return true;}
+  catch{return false;}
+}
+function readManual(){
+  try{return JSON.parse(localStorage.getItem(saveKey+'-manual'));}catch{return null;}
+}
+const undo=[];
+function remember(){
+  undo.push(JSON.stringify(sim.snapshot()));
+  if(undo.length>10)undo.shift();
+}
+function rewind(){
+  if(!undo.length){toast('没有可撤销的改造');return;}
+  const old=[cx,cy,z];
+  loadGame(JSON.parse(undo.pop()));[cx,cy,z]=old;resize();updateHUD();toast('已回到上一次改造前');
+}
+function handleAction(e){
+  const b=e.target.closest('[data-action]');if(!b)return;
+  const action=b.dataset.action;
+  if(action==='close'){if(panel.open)panel.close();else inspect(null);}
+  else if(action==='follow'){follow=!follow;b.classList.toggle('active',follow);b.textContent=follow?'停止跟随':'跟随视角';}
+  else if(action==='sound'){toggleSound();showPanel('settings');}
+  else if(action==='thoughts'){showThoughts=!showThoughts;showPanel('settings');}
+  else if(action==='feed'){showFeed=!showFeed;updateHUD();showPanel('settings');}
+  else if(action==='save'){
+    const ok=save(true);panel.close();toast(ok?'手动存档已保存':'浏览器存储空间不足或不可用');
+  }else if(action.startsWith('confirm-')){
+    const data=action==='confirm-restore'?readManual():null;
+    panel.close();loadGame(data,1+floor(Math.random()*999999));undo.length=0;setTool(0);setSpeed(1);updateHUD();save();
+    toast(data?'已读取手动存档':'新的风铃谷已生成');
+  }else if(action.startsWith('see-')){
+    const p=sim.people.find(a=>a.id===+action.slice(4));
+    panel.close();setTool(0);cx=p.x;cy=p.y;limitCamera();inspect(p);
+  }else if(action.startsWith('goal-')){
+    const k=action.slice(5);
+    if(panel.open){
+      sim.goal=k;
+      for(const p of sim.people)if(p.priority==='all')sim.cancel(p);
+      sim.event('people',k==='all'?'村民恢复自主安排':k==='build'?'全村优先建造房屋':'全村优先采集'+labels[k]);
+      showPanel('village');
+    }else if(selected){
+      selected.priority=k;sim.cancel(selected);$('#goals').innerHTML=priorities(k);
+      sim.event(portraits(selected),selected.name+'的优先任务改为'+labels[k]);updateHUD();
+    }
+  }else showPanel(action);
+}
+function toggleSound(){
+  if(!audioCtx){
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio){toast('浏览器不支持音频');return;}
+    audioCtx=new Audio();
+  }
+  sound=!sound;
+  if(sound){audioCtx.resume();nextNote=0;}
+  else audioCtx.suspend();
+  $('#audio').innerHTML=svg(sound?'sound':'mute');
+}
+function chime(hz,amp,length){
+  if(!sound)return;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;
+  o.frequency.value=hz;o.type='sine';g.gain.value=.001;
+  g.gain.exponentialRampToValueAtTime(amp,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+length);
+  o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(t+length);
+}
+function music(){
+  if(sound&&audioCtx.currentTime>=nextNote){
+    const tune=[659,587,493,440,392,440,493,587,659,784,880,784,659,587,493,392];
+    chime(tune[note],.046,1.5);if(note%4===0)chime([196,220,165,147][note/4],.06,3);
+    nextNote=audioCtx.currentTime+([.62,.62,.6,1.7][note%4]);note=(note+1)%tune.length;
+  }
+}
+panel.addEventListener('click',e=>{
+  if(e.target===panel){
+    const r=panel.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
+  }
+  handleAction(e);
+});
+detail.addEventListener('click',handleAction);
+$('#settings').onclick=()=>showPanel('settings');
+$('#history').onclick=()=>showPanel('history');
+$('#resources').onclick=$('#village').onclick=()=>showPanel('village');
+$('#audio').onclick=toggleSound;
+$('#pause').onclick=()=>setSpeed(speed?0:lastSpeed);
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.speed));
+$('#home').onclick=()=>{cx=cy=0;stopFollowing();z=1;resize();};
+$('#plus').onclick=()=>zoom(1.2);
+$('#undo').onclick=rewind;
+$('#minus').onclick=()=>zoom(1/1.2);
+document.querySelectorAll('#tools button').forEach((b,i)=>b.onclick=()=>{setTool(i);chime(370+i*38,.05,.15);});
+$('#options').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mode){
+    mode=b.dataset.mode;brush=1;
+    if(mode==='rain'||mode==='sun'){
+      remember();sim.rain=mode==='rain'?65:0;
+      sim.event(pictures[mode],sim.rain?'开始下雨，作物加速生长':'天空放晴了');
+      toast(sim.rain?'开始降雨 · 作物加速生长':'已切换为晴天');updateHUD();
+    }
+  }else if(b.dataset.size)brush=+b.dataset.size;
+  options();
+};
+function worldPoint(e){
+  return {x:cx+(e.clientX/innerWidth-.5)*vw,y:cy+(e.clientY/innerHeight-.5)*vh};
+}
+function hit(pt){
+  const candidates=visible.filter(o=>{
+    const img=Art[spriteOf(o)],w=img.width/2+(o.k==='person'?3:0);
+    return Math.abs(pt.x-o.x)<=w&&pt.y>=o.y-img.height&&pt.y<o.y+4;
+  }).reverse();
+  return candidates.find(o=>o.k==='person')||candidates[0];
+}
+function hover(e){
+  const hint=$('#hint');
+  mouse=e.pointerType==='touch'?null:worldPoint(e);
+  const obj=mouse&&tool===0&&!dragging&&hit(mouse);
+  canvas.style.cursor=dragging?'grabbing':obj?'pointer':'';
+  if(!obj){hint.hidden=true;return;}
+  hint.textContent=obj.k==='person'?obj.name+' · '+task(obj):labels[obj.k];
+  hint.hidden=false;
+  hint.style.left=clamp(e.clientX,hint.offsetWidth/2+4,innerWidth-hint.offsetWidth/2-4)+'px';
+  hint.style.top=Math.max(e.clientY-23,60)+'px';
+}
+function removeAt(i,under){
+  const x=X(i),y=Y(i),touches=o=>under?o===under:cell(o.x,o.y)===i||widthInTiles(o.k)&&Math.abs(o.x-x)<23&&Math.abs(o.y-y+9)<20;
+  sim.objects=sim.objects.filter(o=>{
+    if(!touches(o))return true;
+    if(o.k==='wheat'){ground.fields.delete(cell(o.x,o.y));ground.change(cell(o.x,o.y));}
+    return false;
+  });
+  if(mode==='erase')sim.animals=sim.animals.filter(o=>!touches(o));
+}
+function paint(pt){
+  if(!stroke||stroke.pan)return;
+  const target=cell(pt.x,pt.y);
+  if(stroke.last===target)return;
+  let dirty=false;
+  const prev=stroke.last??target,steps=paintable()?Math.max(Math.abs(X(prev)-X(target)),Math.abs(Y(prev)-Y(target)))/16:0;
+  stroke.last=target;
+  for(let s=0;s<=steps;s++){
+    const f=steps?s/steps:1;
+    const t=cell(X(prev)+(X(target)-X(prev))*f,Y(prev)+(Y(target)-Y(prev))*f);
+    const rad=paintable()?(brush-1)/2:0;
+    for(let dx=-rad;dx<=rad;dx++)for(let dy=-rad;dy<=rad;dy++){
+      const i=t+dx+dy*W,x=X(i),y=Y(i);
+      if(i<0||i>=W*H||Math.abs(i%W-t%W)>rad||stroke.touched.has(i))continue;
+      stroke.touched.add(i);
+      if(!paintable()&&!['rain','sun'].includes(mode)){
+        if(!sim.valid(mode,x,y)||(sim.ground[i]==='bridge'&&!isAnimal(mode)&&mode!=='person')){
+          if(!stroke.made)toast('这里放不下，请选择空地');continue;
+        }
+        if((mode==='person'&&sim.people.length>=64)||(isAnimal(mode)&&sim.animals.length>=160)){toast('生物数量已达上限');continue;}
+      }
+      if(!stroke.made){remember();stroke.made=true;chime(520,.06,.17);}
+      dirty=true;
+      if(mode==='grow'){
+        for(const o of sim.objects)if(Math.hypot(o.x-x,o.y-y)<32+rad*14)o.growth=1;
+        if(dx===0&&dy===0)sim.emit({x,y},'sprout','');
+      }else if(mode==='rain'||mode==='sun'){
+        sim.rain=mode==='rain'?65:0;
+      }else if(mode==='erase'){
+        const obj=brush===1&&i===target?hit(pt):null;
+        removeAt(i,obj&&obj.k!=='person'?obj:null);
+        if(sim.ground[i]==='bridge'){
+          sim.ground[i]=sim.edits[i]=sim.elevation(x,y)<0?'water':'grass';
+          ground.change(i,true);ground.redetail(i);
+        }
+      }else if(paintable()){
+        if(mode==='water'||mode==='bridge')removeAt(i);
+        sim.ground[i]=sim.edits[i]=mode;
+        ground.change(i,true);ground.redetail(i);
+      }else{
+        const o=sim.add(mode,x,y,mode==='tree'?floor(sim.random()*5):mode==='home'?floor(sim.random()*3):0);
+        if(mode==='person')sim.event('people',o.name+'加入了村庄');
+        if(mode==='wheat'){ground.fields.add(i);ground.change(i);}
+      }
+    }
+  }
+  if(dirty){sim.replan();updateHUD();}
+}
+function release(e){
+  if(!pointers.has(e.pointerId))return;
+  pointers.delete(e.pointerId);
+  if(stroke&&e.type==='pointerup'&&!multi&&!stroke.pan){
+    if(!tool&&!dragging){ const o=hit(worldPoint(e));inspect(o||null); }
+    else if(tool&&stroke.last==null)paint(worldPoint(e));
+  }
+  if(!pointers.size){dragging=false;stroke=null;multi=0;canvas.style.cursor='';}
+  if(e.pointerType==='touch')mouse=null;
+}
+canvas.oncontextmenu=e=>e.preventDefault();
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  $('#hint').hidden=true;
+  if(pointers.size===2){multi=dist(...pointers.values())||1;stroke=null;mouse=null;return;}
+  stroke={x:e.clientX,y:e.clientY,pan:e.button===2||e.button===1||e.shiftKey,touched:new Set(),last:null};
+  dragging=false;
+  if(tool&&e.pointerType!=='touch')paint(worldPoint(e));
+};
+canvas.onpointermove=e=>{
+  if(!pointers.has(e.pointerId)){hover(e);return;}
+  const prev=pointers.get(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(multi){
+    if(pointers.size!==2)return;
+    const [a,b]=pointers.values(),d=dist(a,b)||1;
+    zoom(d/multi,(a.x+b.x)/2,(a.y+b.y)/2);multi=d;
+    cx-=(e.clientX-prev.x)*vw/innerWidth*.5;cy-=(e.clientY-prev.y)*vh/innerHeight*.5;limitCamera();return;
+  }
+  if(!stroke)return;
+  if(!dragging&&Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)>4)dragging=true;
+  if(!dragging)return;
+  if(!tool||stroke.pan){
+    stopFollowing();cx-=(e.clientX-prev.x)*vw/innerWidth;cy-=(e.clientY-prev.y)*vh/innerHeight;limitCamera();
+    canvas.style.cursor='grabbing';
+  }else{
+    if(stroke.last===null)paint(worldPoint({clientX:stroke.x,clientY:stroke.y}));
+    paint(worldPoint(e));mouse=e.pointerType==='touch'?null:worldPoint(e);
+  }
+};
+canvas.onpointerup=canvas.onpointercancel=release;
+canvas.onpointerleave=()=>{mouse=null;$('#hint').hidden=true;};
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();zoom(Math.exp(-e.deltaY*.0013),e.clientX,e.clientY);hover(e);
+},{passive:false});
+function navigate(e){
+  const r=map.getBoundingClientRect();stopFollowing();
+  cx=((e.clientX-r.x)/r.width-.5)*2*MX;cy=((e.clientY-r.y)/r.height-.5)*2*MY;limitCamera();
+}
+map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);navigate(e);};
+map.onpointermove=e=>{if(map.hasPointerCapture(e.pointerId))navigate(e);};
+window.addEventListener('keydown',e=>{
+  if(panel.open)return;
+  const code=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&code!=='z')return;
+  if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed);}
+  else if(code==='escape'){if(selected)inspect(null);else setTool(0);}
+  else if(/^[1-9]$/.test(code))setTool(+code-1);
+  else if(code==='h')$('#home').click();
+  else if(code==='z'&&!e.repeat){e.preventDefault();rewind();}
+  else if(code==='+'||code==='=')zoom(1.2);
+  else if(code==='-')zoom(1/1.2);
+  else if(code==='?')showPanel('help');
+  else keys.add(code);
+});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>keys.clear());
+window.addEventListener('resize',resize);
+window.addEventListener('pagehide',()=>save());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+let last=performance.now(),hudTime=0,saveTime=0;
+function frame(now){
+  const dt=clamp((now-last)/1000,0,.1);last=now;
+  if(!panel.open){
+    let step=dt*speed;
+    while(step>0){const d=Math.min(step,.1);sim.advance(d);step-=d;}
+    const dx=(keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
+    const dy=(keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
+    if(dx||dy){stopFollowing();cx+=dt*dx*220;cy+=dt*dy*220;limitCamera();}
+    for(const p of particles)p.age+=dt;
+    particles=particles.filter(p=>p.age<1.65);
+    render();
+    if(now-hudTime>240){hudTime=now;updateHUD();}
+    if(now-saveTime>15000){saveTime=now;save();}
+  }
+  music();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

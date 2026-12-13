@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>风铃谷 · AI 像素沙盒</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="world" aria-label="风铃谷互动沙盒地图"></canvas>
+<div id="hud">
+  <button class="frame" id="village" title="村庄概况与 AI 目标">
+    <img id="weather" alt="">
+    <span><b>风铃谷 <svg viewBox="0 0 12 8"><path fill="currentColor" d="M0 1h12L6 7Z"/></svg></b><small id="time"></small></span>
+  </button>
+  <button id="resources" class="frame" title="查看资源与居民"></button>
+  <div id="actions">
+    <div id="speeds" class="frame">
+      <button id="pause" aria-label="暂停或继续" title="暂停或继续 (空格)"></button>
+      <button data-speed="1" class="chosen">1×</button>
+      <button data-speed="2">2×</button>
+      <button data-speed="5">5×</button>
+    </div>
+    <button class="frame square" id="audio" title="声音" aria-label="声音"></button>
+    <button class="frame square" id="settings" title="游戏设置与存档" aria-label="设置"></button>
+  </div>
+  <section id="feed">
+    <button id="history" title="查看全部动态"><img data-img="book" alt="">世界动态 <span>›</span></button>
+    <div id="recent"></div>
+  </section>
+  <div id="navi">
+    <div id="zoom" class="frame">
+      <button id="undo" title="撤销改造 (Z)" aria-label="撤销改造">↶</button>
+      <button id="minus" title="缩小" aria-label="缩小">−</button>
+      <button id="home" title="回到村庄 (H)" aria-label="回到村庄"></button>
+      <button id="plus" title="放大" aria-label="放大">+</button>
+    </div>
+    <div id="mapFrame" class="frame"><canvas id="map" width="192" height="144" title="点击小地图移动视野" aria-label="小地图"></canvas></div>
+  </div>
+  <div id="dock">
+    <div class="frame" id="options" hidden></div>
+    <nav class="frame" id="tools" aria-label="沙盒工具"></nav>
+  </div>
+  <div id="hint" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <aside id="detail" class="frame" hidden></aside>
+</div>
+<dialog class="frame" id="panel"></dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

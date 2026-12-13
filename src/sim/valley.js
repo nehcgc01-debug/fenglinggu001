@@ -1,0 +1,226 @@
+import { W, H, MX, MY, floor, round, clamp, cell, X, Y, names, isAnimal, isTree, radius, widthInTiles } from '../sim/grid.js'
+import { rng } from '../sim/rng.js'
+import { finish } from './economy.js'
+import { choose } from './ai.js'
+import { route } from './path.js'
+export class Valley {
+  constructor(seed,data) {
+    this.emit=()=>{}; this.changed=()=>{};
+    this.seed=seed;this.next=1;this.t=164;this.rain=0;this.people=[];this.objects=[];this.animals=[];this.log=[];
+    this.store={food:35,wood:24,stone:12};this.goal='all';this.cooldown=0;this.arrival=0;
+    this.ground=Array(W*H).fill('grass');this.edits={};
+    if(data)Object.assign(this,data);
+    this.random=rng(seed+floor(this.t));
+    this.roads=[
+      [[-760,-90],[-538,-60],[-414,32],[-320,54],[-263,8],[-152,8],[-81,19],[-37,7],[6,7],[65,20],[94,16],[106,-17],[143,-23],[197,-31],[254,-10],[270,81],[361,199],[482,259],[730,180]],
+      [[-86,18],[-79,-12],[-98,-37]],[[-38,10],[-15,-34],[-20,-73],[-5,-124],[56,-196],[49,-270],[126,-407]],
+      [[-37,10],[-38,56],[-70,97],[-119,127],[-99,193],[-20,298],[85,321],[140,520]],
+      [[65,20],[45,56],[62,100],[101,123],[190,128],[269,81]],
+      [[-16,-37],[35,-15],[73,-48]],
+      [[-294,33],[-330,-38],[-307,-112],[-326,-196],[-470,-273]]
+    ];
+    this.segments=[];
+    for(const path of this.roads)for(let n=1;n<path.length;n++){
+      const [x,y]=path[n-1],[u,v]=path[n];
+      this.segments.push([x,y,u-x,v-y,1/((u-x)**2+(v-y)**2)]);
+    }
+    if(!data)this.populate();
+    this.index();
+  }
+  river(y){return -208+46*Math.sin(y/52)+20*Math.sin(y/103)+8*Math.sin(y/25);}
+  elevation(x,y){
+    const river=Math.abs(x-this.river(y))-34-6*Math.cos(y/29);
+    return Math.min(river,
+      Math.hypot((x-347)*.89,(y-169)*1.17)-90,
+      Math.hypot((x-416)*.83,y+299)-124,
+      Math.hypot(x+496,(y-303)*.75)-90,
+      Math.hypot((x-60)*.7,y+515)-99,
+      Math.hypot((x-318)*.75,y-527)-71);
+  }
+  road(x,y){
+    let d=1e6;
+    for(const [u,v,dx,dy,n] of this.segments){
+      if(x<Math.min(u,u+dx)-32||x>Math.max(u,u+dx)+32||y<Math.min(v,v+dy)-32||y>Math.max(v,v+dy)+32)continue;
+      const t=clamp(((x-u)*dx+(y-v)*dy)*n,0,1);
+      d=Math.min(d,(x-u-t*dx)**2+(y-v-t*dy)**2);
+    }
+    return Math.min(Math.sqrt(d)-8,Math.hypot(x*.9,y-6)-27);
+  }
+  add(k,x,y,variant=0){
+    const o={k,x,y,id:this.next++,v:variant,growth:1};
+    if(isTree(k)||k==='rock')o.stock=k==='rock'?9:6;
+    if(k==='person'){
+      const i=this.people.length;
+      Object.assign(o,{name:names[i%names.length]+(i>=names.length?floor(i/names.length)+1:''),v:i%8,energy:70+this.random()*29,food:55+this.random()*40,job:null,priority:'all',path:[],wait:.5+this.random()*2,move:0,face:1,thought:0});
+      this.people.push(o);
+    }else if(isAnimal(k)){
+      Object.assign(o,{wait:this.random()*5,move:0,face:1,path:[]});
+      this.animals.push(o);
+    }else this.objects.push(o);
+    return o;
+  }
+  populate(){
+    const r=this.random;
+    for(let i=0;i<W*H;i++){
+      const x=X(i),y=Y(i),e=this.elevation(x,y);
+      this.ground[i]=e<0?'water':e<7?'sand':this.road(x,y)<0?'road':'grass';
+      if(y===8&&x>=-264&&x<=-152)this.ground[i]='bridge';
+    }
+    const put=(...args)=>this.add(...args);
+    put('home',-95,-33,0);put('home',-20,-69,1);put('home',64,97,0);
+    put('mill',150,-26);put('camp',0,11);
+    for(let i=0;i<6;i++)for(let j=0;j<4;j++){
+      const o=put('wheat',120+i*16,8+j*16);
+      o.growth=i>=4?.48+r()*.33:.87+r()*.13;
+    }
+    for(let i=0;i<8;i++){
+      if(i!==3)put('fence',104+i*16,72);
+      put('fence',104+i*16,-8);
+    }
+    for(let j=0;j<4;j++)for(let x of [104,216])if(j!==1||x!==104)put('fence',x,8+j*16,1);
+    for(const [x,y,n] of [[-120,-158,5],[95,-117,4],[-95,108,4],[221,-63,3],[-365,110,4],[-382,-81,5]]){
+      for(let a=0;a<n;a++)put('fence',x+a*16,y);
+    }
+    // The open village square is surrounded by pockets of woodland and wildflowers.
+    const placed=[
+      ['tree',-143,-39,4],['tree',-125,-87,0],['pine',-78,-92,1],['tree',-53,-80,1],
+      ['tree',26,-65,2],['tree',62,-58,0],['bush',81,-37,0],['rock',97,-75,0],
+      ['tree',-118,63,0],['bush',-141,72,0],['rock',-94,73,2],['tree',-61,125,1],
+      ['tree',14,81,3],['bush',30,98,0],['tree',104,112,0],['bush',134,109,0],
+      ['pine',-296,3,0],['rock',-315,-26,1],['bush',-285,74,0],['tree',-274,80,1],
+      ['rock',-59,-23,0],['bush',-121,-18,0],['tree',230,24,3],['rock',240,44,0],
+      ['tree',212,-77,0],['pine',188,-101,1],['bush',190,-58,0],['rock',-58,58,1],
+      ['bush',-17,57,0],['bush',35,-36,0],['tree',-120,147,2]
+    ];
+    for(const a of placed)if(this.elevation(a[1],a[2])>5)put(...a);
+    for(let j=0;j<9600;j++){
+      const x=round((r()*2-1)*(MX-10)),y=round((r()*2-1)*(MY-12));
+      if(x>-160&&x<235&&y>-120&&y<137||this.elevation(x,y)<12||this.road(x,y)<10)continue;
+      const noise=Math.sin(x/49+y/58)+Math.cos(y/21-x/86)+Math.sin(y/72+x/23);
+      if(noise<-.45&&r()<.94)continue;
+      const z=r(),k=z<.42?'tree':z<.67?'pine':z<.84?'bush':'rock',a=radius(k);
+      if(this.objects.some(p=>(p.x-x)**2+(p.y-y)**2<(a+radius(p.k)+(noise>1?-3:noise>0?2:8))**2))continue;
+      put(k,x,y,floor(r()*(k==='tree'?6:k==='bush'?5:3)));
+    }
+    for(const [x,y] of [[144,96],[-50,9],[42,-13],[-129,20],[-13,-32],[77,30],[-85,95],[-18,42]])put('person',x,y);
+    this.people[1].thought=5;this.people[1].idea='wood';this.people[2].thought=6;this.people[2].idea='heart';
+    for(const [x,y,k] of [[-80,42,0],[-59,34,0],[17,-41,0],[206,98,1],[175,107,1],[-305,66,2],[263,-72,2],[-109,-7,0],[-75,-13,0],[-347,31,1],[-323,51,1]]){
+      put(['chicken','sheep','rabbit'][k],x,y);
+    }
+    for(let i=0;i<40;i++){
+      const x=(r()-.5)*MX*2,y=(r()-.5)*MY*2;
+      if(Math.abs(x)>340&&this.elevation(x,y)>20)put(r()<.5?'rabbit':'sheep',x,y);
+    }
+    this.event('sun','新的一天开始了',160);
+    this.event('people','8 位村民在风铃谷安家',162);
+    this.event('wheat3','东边的麦田成熟了');
+  }
+  event(icon,msg,time=this.t){
+    this.log.unshift({t:time,icon,msg});this.log.length=Math.min(this.log.length,60);
+  }
+  index(){
+    this.block=new Uint8Array(W*H);
+    this.byId=new Map();this.byType={};
+    for(let i=0;i<W*H;i++)if(this.ground[i]==='water')this.block[i]=1;
+    for(const o of this.objects){
+      this.byId.set(o.id,o);(this.byType[o.k]??=[]).push(o);
+      if(['home','mill','camp','fence','tree','pine','rock'].includes(o.k)&&o.growth>.4){
+        const n=widthInTiles(o.k),i=cell(o.x,o.y-(n||o.k==='fence'?0:3));
+        for(let j=-n;j<=0;j++)for(let l=-n;l<=n;l++)this.block[i+j*W+l]=1;
+      }
+    }
+  }
+  list(k){return this.byType[k]||[];}
+  capacity(){return 3*this.list('home').length;}
+  // Breadth-first routing reaches the closest accessible approach to the chosen object.
+  route(a,b,near=true){ return route(this,a,b,near); }
+  cancel(p){
+    p.job=null;p.path=[];p.wait=0;p.move=0;p.target=null;p.site=null;p.thought=0;
+  }
+  replan(){
+    this.index();
+    for(const a of [...this.people,...this.animals]){
+      if(this.block[cell(a.x,a.y)]){
+        let min=Infinity,best=-1;
+        for(let i=0;i<W*H;i++)if(!this.block[i]){
+          let d=(X(i)-a.x)**2+(Y(i)-a.y)**2;
+          if(d<min){min=d;best=i;}
+        }
+        if(best>=0){a.x=X(best);a.y=Y(best);this.cancel(a);}
+      }
+      if(a.path.some(i=>this.block[i])||a.target&&!this.byId.has(a.target)&&a.job!=='chat'||a.site&&this.block[cell(a.site.x,a.site.y)])this.cancel(a);
+    }
+    this.changed();
+  }
+  valid(k,x,y,worker=null){
+    const size=widthInTiles(k),i=cell(x,y);
+    if(Math.abs(x)>=MX-16*size||Math.abs(y)>=MY-16*size)return false;
+    for(let j=-size;j<=0;j++)for(let t=-size;t<=size;t++){
+      if(this.ground[i+t+j*W]==='water'||this.ground[i+t+j*W]==='bridge'&&size)return false;
+    }
+    if(k==='person'||isAnimal(k))return !this.block[i];
+    if(this.ground[i]==='bridge'||this.people.some(p=>p!==worker&&Math.abs(p.x-x)<radius(k)&&Math.abs(p.y-y)<radius(k)))return false;
+    const d=radius(k);
+    return !this.objects.some(o=>Math.abs(o.x-x)<radius(o.k)+d&&Math.abs(o.y-y)<(radius(o.k)+d)*.85);
+  }
+  newSite(k,p){
+    const candidates=k==='home'?[[-72,88],[88,-40],[216,136],[-104,-152],[-328,8],[24,152]]:[];
+    for(let r=0;r<70;r++)candidates.push([p.x+(this.random()-.5)*420,p.y+(this.random()-.5)*340]);
+    for(const [x,y] of candidates){
+      const i=cell(x,y),a=X(i),b=Y(i);
+      if(this.ground[i]==='grass'&&this.road(a,b)>6&&this.valid(k,a,b))return {k,x:a,y:b};
+    }
+    return null;
+  }
+  wander(a,reach){
+    for(let k=0;k<7;k++){
+      const x=a.x+(this.random()-.5)*2*reach,y=a.y+(this.random()-.5)*reach*1.5;
+      const i=cell(x,y);
+      if(!this.block[i]){
+        const path=this.route(a,{x,y},false);
+        if(path&&path.length<=reach/6){a.path=path;break;}
+      }
+    }
+    a.wait=3+this.random()*6;
+  }
+  choose(p){ return choose(this,p); }
+  finish(p){ return finish(this,p); }
+  advance(dt){
+    this.t+=dt;this.cooldown-=dt;this.rain=Math.max(0,this.rain-dt);this.arrival+=dt;
+    for(const o of this.objects){
+      if(o.growth>=1)continue;
+      const before=o.growth;
+      o.growth=Math.min(1,o.growth+dt*(this.rain>0?2.5:1)/(o.k==='wheat'?85:o.k==='bush'?130:230));
+      if(before<=.4&&o.growth>.4&&(isTree(o.k)||o.k==='rock'))this.replan();
+    }
+    for(const a of [...this.people,...this.animals]){
+      const human=a.k==='person';
+      if(human){
+        a.food=Math.max(0,a.food-dt*.39);a.energy=Math.max(0,a.energy-dt*(a.path.length?.42:.24));
+        a.thought=Math.max(0,a.thought-dt);
+      }
+      if(a.path.length){
+        const i=a.path[0],dx=X(i)-a.x,dy=Y(i)-a.y,d=Math.hypot(dx,dy);
+        const step=dt*(human?(a.energy<10||a.food<15?9:18):a.k==='rabbit'?22:9)*(this.ground[i]==='road'?1.24:1);
+        a.move+=step;if(dx)a.face=dx<0?-1:1;a.back=dy<-1;
+        if(d<=step){a.x=X(i);a.y=Y(i);a.path.shift();}
+        else{a.x+=dx*step/d;a.y+=dy*step/d;}
+      }else{
+        a.wait-=dt;a.move=0;a.back=false;
+        if(a.wait<=0){
+          if(!human)this.wander(a,38);
+          else if(!a.job)this.choose(a);
+          else this.finish(a);
+        }
+      }
+    }
+    if(this.arrival>115&&this.capacity()>this.people.length&&this.store.food>this.people.length*2&&this.people.length<24){
+      const home=this.list('home')[0],p=this.add('person',home.x,home.y+10);
+      this.arrival=0;this.store.food-=3;this.event('people',p.name+'搬进了风铃谷');this.emit(p,'heart','');this.replan();
+    }
+  }
+  snapshot(){
+    const {seed,next,t,rain,people,objects,animals,log,store,goal,cooldown,arrival,ground,edits}=this;
+    return {version:1,seed,next,t,rain,people,objects,animals,log,store,goal,cooldown,arrival,ground,edits};
+  }
+}
