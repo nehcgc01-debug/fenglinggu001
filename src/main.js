@@ -1,3 +1,5 @@
+import { B } from './content/balance.js'
+import { season } from './sim/seasons.js'
 import { saveKey } from './sim/save.js'
 import { inspector } from './ui/inspector.js'
 import { price } from './sim/commands.js'
@@ -26,12 +28,13 @@ const shapes={
 const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+shapes[k]+'"/></svg>';
 const canvas=$('#world'),c=canvas.getContext('2d',{alpha:false}),map=$('#map'),mc=map.getContext('2d');
 
+const previous=new Map()
 let sim,ground,particles=[],visible=[];
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
 function loadGame(data,seed=571){
-  sim=new Valley(seed,data);ground=new Ground(sim);particles=[];
+  previous.clear();sim=new Valley(seed,data);ground=new Ground(sim);particles=[];
   sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
   sim.redraw=cells=>ground.refresh(cells);
   sim.changed=()=>ground.map();
@@ -66,7 +69,7 @@ function render(){
     if(innerWidth<=600)cy-=vh*.155;
     limitCamera();
   }
-  visible=drawWorld({c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
+  visible=drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
 }
 const keys=new Set(),pointers=new Map();
 let dragging=false,stroke=null,multi=0,toastTimer=0;
@@ -101,7 +104,8 @@ function options(){
 }
 let priorLog='';
 function updateHUD(){
-  $('#time').textContent='第 '+day(sim.t)+' 天   '+clockText(sim.t);
+  if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
+  $('#time').textContent=season(sim)+' · 第 '+day(sim.t)+' 天  '+clockText(sim.t);
   const weather=sim.rain>0?'cloud':sim.t%480>390||sim.t%480<116?'moon':'sun';
   if($('#weather').getAttribute('src')!==src(weather))$('#weather').src=src(weather);
   const amounts=[sim.people.length,sim.store.food,sim.store.wood,sim.store.stone,sim.faith];
@@ -141,7 +145,7 @@ function updateDetail(){
   const p=selected;
   if(p.k==='person'){
     $('#stats').innerHTML=meter('饱腹',p.food,'#ffb651')+meter('体力',p.energy,'#95d465')+meter('心情',p.mood,'#ff9195')+
-    '<p>'+p.traits.join(' · ')+'</p>'+p.wishes.map(w=>'<p>祈愿 · '+w.text+'</p>').join('')+
+    '<p>'+p.traits.join(' · ')+(p.cold?' · 有些冷':'')+(p.wheat?' · 背着麦子':'')+'</p>'+p.wishes.map(w=>'<p>祈愿 · '+w.text+'</p>').join('')+
     '<div class="inset"><strong>'+task(p)+'</strong><p>'+(p.job?p.reason:'看看周围有什么需要帮忙的。')+'</p></div>';
     const info=$('#thinking')
     info.innerHTML=inspector(sim,p)+'<h3>最近的记忆</h3>'+p.memory.slice(0,5).map(m=>'<p>'+m.text+'</p>').join('')
@@ -149,8 +153,8 @@ function updateDetail(){
     const desc={
       wheat:'成熟后村民可以收割，每次收获 4 份食物。',bush:'果实成熟后可采集 2 份食物。',
       rock:'村民从这里采集石料，耗尽后会逐渐恢复。',tree:'村民可以采集木材。树木耗尽后会重新生长。',pine:'常青的松树，为村庄提供木材。',
-      home:'可以容纳 3 位居民，还能让疲惫的村民恢复体力。',mill:'风车旁是村庄最早的农田。小麦和浆果是村民的主要食物。',camp:'夜幕降临时，篝火会照亮周围。',fence:'圈出田地或牧场，村民和动物会绕开它。',
-      chicken:'在村庄附近散步，喜欢成群活动。',rabbit:'在草地上蹦跳，喜欢探索林间空地。',sheep:'悠闲地在草地上漫步。'
+      home:'可以容纳 3 位居民，还能让疲惫的村民恢复体力。',mill:'村民把附近的麦子背到这里，磨成双份面粉。',camp:'夜幕降临时，篝火旁的谈笑让人亲近。',fence:'圈出田地或牧场，村民和动物会绕开它。',
+      chicken:'每天产两枚蛋，给大家加餐。',rabbit:'会啃食麦苗。围好篱笆，可以挡住它。',sheep:'每天产毛，冬日能少烧一些柴。'
     };
     let extra='';
     if(p.stock!==undefined)extra='<p>可采集 '+(p.growth>=.85?p.stock:0)+' 次</p>';
@@ -164,7 +168,7 @@ function showPanel(screen){
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
-      (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free)):'')+
+      (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
       '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
       row(btn('手动存档','save'),btn('读取存档','restore'),btn('新世界','new'))+
       '<div class="rule"></div>'+row(btn('玩法说明','help'),btn('继续游戏','close',true));
@@ -183,6 +187,7 @@ function showPanel(screen){
   if(screen==='village'){
     html=heading('people','风铃谷')+'<p>第 '+day(sim.t)+' 天　'+clockText(sim.t)+'　·　居民 '+sim.people.length+'　·　床位 '+sim.capacity()+'</p>'+
       '<div class="inset">'+row(...resources.slice(1).map(([id,n],i)=>'<span>'+icon(id)+' '+n+' '+[sim.store.food,sim.store.wood,sim.store.stone,sim.faith][i]+'</span>'))+'</div>'+
+      '<div class="inset">'+row(...[['flour','面粉',sim.store.flour],['egg','蛋',sim.store.eggs],['wool','羊毛',sim.store.wool],['apple','冬储',sim.store.reserve]].map(([id,n,v])=>'<span>'+icon(id)+' '+n+' '+v+'</span>'))+'<p>面粉和蛋为累计产量，已计入食物。冬储会在冬日开仓。</p></div>'+
       '<h3>全村优先任务</h3>'+priorities(sim.goal)+'<p>单独安排过任务的居民会保留个人目标。</p>'+
       '<h3>居民名册</h3><div class="list">'+sim.people.map(p=>'<button data-action="see-'+p.id+'">'+icon(portraits(p))+p.name+'<span>'+task(p)+'　›</span></button>').join('')+'</div>';
   }
@@ -216,7 +221,7 @@ function handleAction(e){
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
   if(action==='close'){if(panel.open)panel.close();else inspect(null);}
-  else if(action==='free'){
+  else if(action==='free'||action==='survival'){
     act({type:'setting',key:action,value:!sim.settings[action]});options();showPanel('settings')
   }
   else if(action==='follow'){follow=!follow;b.classList.toggle('active',follow);b.textContent=follow?'停止跟随':'跟随视角';}
@@ -415,7 +420,14 @@ function frame(now){
   const dt=clamp((now-last)/1000,0,.1);last=now;
   if(!panel.open){
     let step=dt*speed;
-    while(step>0){const d=Math.min(step,.1);sim.advance(d);step-=d;}
+    while(step>0){
+      const d=Math.min(step,.1)
+      if(sim.remainder+d+1e-10>=B.step){
+        previous.clear()
+        for(const a of [...sim.people,...sim.animals])previous.set(a.id,{x:a.x,y:a.y,move:a.move})
+      }
+      sim.advance(d);step-=d
+    }
     const dx=(keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
     const dy=(keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));
     if(dx||dy){stopFollowing();cx+=dt*dx*220;cy+=dt*dy*220;limitCamera();}

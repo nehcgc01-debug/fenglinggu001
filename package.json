@@ -5,11 +5,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --mode single && node -e \"require('node:fs').renameSync('dist-single/index.html','dist-single/windvale.html')\"",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sim": "node tools/headless.mjs"
   },
   "devDependencies": {
     "vite": "^7.3.1",
-    "vitest": "^4.0.18",
-    "vite-plugin-singlefile": "^2.3.0"
+    "vite-plugin-singlefile": "^2.3.0",
+    "vitest": "^4.0.18"
   }
 }

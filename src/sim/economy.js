@@ -1,7 +1,8 @@
+import { winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { fulfill } from './wishes.js'
 import { bond } from './villagers.js'
-import { floor, labels, pictures } from '../sim/grid.js'
+import { dist,floor, labels, pictures } from '../sim/grid.js'
 export function finish(sim,p){
     const o=sim.byId.get(p.target),s=sim.store;
     const earn=(key,count)=>{
@@ -15,10 +16,29 @@ export function finish(sim,p){
       if(--o.stock===0){o.growth=0;o.stock=o.k==='rock'?9:6;sim.index();}
     }
     if((p.job==='pick'||p.job==='reap')&&o&&o.growth>=.85){
-      earn('food',B.harvest[p.job]);o.growth=.02;sim.growing.add(o);
+      const mill=p.job==='reap'&&sim.list('mill').some(m=>dist(o,m)<=B.millRadius&&sim.route(p,m))
+      if(mill)p.wheat=B.harvest.reap
+      else earn('food',B.harvest[p.job])
+      o.growth=.02;sim.growing.add(o);
     }
-    if(p.job==='tend'&&o){o.growth=Math.min(1,o.growth+B.tend);sim.emit(o,'water','');}
-    if(p.job==='sleep')p.energy=100;
+    if(p.job==='grind'&&o&&p.wheat){
+      const n=p.wheat*2
+      s.flour+=n;earn('food',n);sim.emit(o,'flour','+'+n);p.wheat=0
+    }
+    if(p.job==='pack'&&s.food>=B.pack&&s.reserve<sim.people.length*B.reserveCap&&s.wood>=B.crateWood&&s.stone>=B.crateStone){
+      s.food-=B.pack;s.reserve+=B.pack;s.wood-=B.crateWood;s.stone-=B.crateStone
+      sim.emit(p,'apple','入仓')
+    }
+    if(p.job==='repair'&&o&&s.wood>=B.repairWood&&s.stone>=B.repairStone){
+      s.wood-=B.repairWood;s.stone-=B.repairStone;o.fixed=sim.t;sim.emit(p,'home0','')
+    }
+    if(p.job==='gather'&&o){
+      p.mood=Math.min(100,p.mood+B.gatherMood);p.fireAfter=sim.t+B.gatherEvery
+      for(const q of sim.people)if(dist(q,o)<48)bond(sim,p,q,B.fireBond)
+      sim.emit(p,'heart','')
+    }
+    if(p.job==='tend'&&!winter(sim)&&o){o.growth=Math.min(1,o.growth+B.tend);sim.emit(o,'water','');}
+    if(p.job==='sleep')p.energy=p.cold?Math.min(100,p.energy+B.coldRecovery):100;
     if(p.job==='chat'){bond(sim,p,sim.people.find(q=>q.id===p.target),4);p.energy=Math.min(100,p.energy+12);sim.emit(p,'heart','');}
     if(p.job==='eat'&&s.food>0){p.food=100;s.food--;sim.emit(p,'heart','');}
     if(p.site&&sim.valid(p.site.k,p.site.x,p.site.y,p)){

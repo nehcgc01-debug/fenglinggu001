@@ -11,7 +11,9 @@ export function route(sim,a,b,near=true,limit=Infinity){
   for(let n=0;n<end;n++){
     if(n===boundary){boundary=end;if(++depth>limit)break}
     const i=queue[n]
-    if((i%W-to%W)**2+(floor(i/W)-floor(to/W))**2<=radius){
+    // Large buildings occupy x ± 1, y - 1 through y. Approach any exposed wall.
+    const dx=Math.abs(i%W-to%W),dy=floor(i/W)-floor(to/W)
+    if(radius===2?(dx<=1&&dy>=-2&&dy<=1||dx===2&&dy>=-1&&dy<=0):dx*dx+dy*dy<=radius){
       const path=[]
       for(let j=i;j!==from;j=prev[j])path.push(j)
       return path.reverse()

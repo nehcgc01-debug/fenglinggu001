@@ -1,3 +1,4 @@
+import { target,winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { traits } from '../content/characters.js'
 import { dist,isTree,jobs } from './grid.js'
@@ -24,18 +25,19 @@ export function scoreOptions(s,p){
   offer('eat',p,p.food<32?360:hungry?112:0,0,'肚子饿了，吃点东西','',3,!S.food?shortage:!hungry?'还不饿':'')
   const tired=p.energy<35||night&&p.energy<83
   const sleep=p.energy<20?350:night?245:106
-  for(const o of s.list('home'))if(tired)offer('sleep',o,sleep,0,'回屋睡个好觉','',10)
-  offer('sleep',p,tired?sleep-47:0,0,'找个空地歇歇脚','',14,tired?'':'还很精神')
+  for(const o of s.list('home'))if(tired)offer('sleep',o,sleep,0,'回屋睡个好觉','',night?B.nightSleep:12)
+  offer('sleep',p,tired?sleep-47:0,0,'找个空地歇歇脚','',night?B.nightSleep:14,tired?'':'还很精神')
 
   // Each work type bids with the nearest available and the nearest reserved target.
   const best={},distance={}
-  const food=S.food<B.foodTarget*N||goal==='food',wood=S.wood<B.woodTarget||goal==='wood',stone=S.stone<B.stoneTarget||goal==='stone'
+  const cold=winter(s)
+  const food=!p.wheat&&(S.food<target(s,'food')||goal==='food'),wood=S.wood<target(s,'wood')||goal==='wood',stone=S.stone<target(s,'stone')||goal==='stone'
   for(const o of s.objects){
     const dx=o.x-p.x,dy=o.y-p.y
     if(Math.abs(dx)>385||Math.abs(dy)>330)continue
     const k=o.k,ready=o.growth>=B.ready
     let job
-    if(food&&k==='wheat'&&(ready||o.growth<.6))job=ready?'reap':'tend'
+    if(food&&k==='wheat'&&(ready||!cold&&o.growth<.6))job=ready?'reap':'tend'
     else if(food&&k==='bush'&&ready)job='pick'
     else if(wood&&isTree(k)&&ready)job='chop'
     else if(stone&&k==='rock'&&ready)job='mine'
@@ -53,6 +55,21 @@ export function scoreOptions(s,p){
     if(best[job])offer(job,best[job],need,value,reason,kind,time)
     if(best[job+'!'])offer(job,best[job+'!'],need,value,reason,kind,time,taken)
   }
+  if(p.wheat){
+    for(const mill of s.list('mill'))offer('grind',mill,182,75,'把肩上的麦子磨成面粉','food',8)
+  }
+  if(night&&s.t>=(p.fireAfter??0)){
+    for(const fire of s.list('camp'))offer('gather',fire,cold?170:90,0,cold?'冬夜很长，去火边坐坐':'听听火边的故事','',20)
+  }
+  const canPack=!cold&&S.reserve<N*B.reserveCap&&S.food>N*3&&S.wood>=B.crateWood&&S.stone>=B.crateStone
+  let workshop,nearestHome=Infinity
+  for(const home of s.list('home')){
+    if(reserved.has(home.id))continue
+    if((home.fixed??0)+B.upkeep<=s.t&&S.wood>=B.repairWood&&S.stone>=B.repairStone)
+      offer('repair',home,0,93,'用木料和石块补一补墙脚','build',13)
+    if(canPack&&dist(p,home)<nearestHome){workshop=home;nearestHome=dist(p,home)}
+  }
+  if(workshop)offer('pack',workshop,0,86,'做一只石底木箱，封好冬粮','food',9)
   const building=S.wood<B.houseWood||S.stone<B.houseStone?shortage:s.people.some(q=>q.job==='build')?taken:
     s.cooldown>0?'等木料干透':s.capacity()>N+1&&goal!=='build'?'还有空床':''
   offer('build',!building&&s.newSite('home',p,r),0,93,'给新邻居盖间小屋','build',15,building)
@@ -60,7 +77,7 @@ export function scoreOptions(s,p){
     offer('plant',s.newSite('tree',p,r),0,50,'补种一棵树','wood')
   let friend,nearest=90
   for(const q of s.people)if(q!==p&&dist(p,q)<nearest){friend=q;nearest=dist(p,q)}
-  if(friend&&r()<.46)offer('chat',friend,47,0,'和'+friend.name+'聊聊近况')
+  if(friend&&r()<.46)offer('chat',friend,47,0,'和'+friend.name+'聊聊近况','',B.chatTime)
   offer('walk',p,20,0,'附近不忙，四处转转')
   return options.sort((a,b)=>Number(!!a.blocked)-Number(!!b.blocked)||b.score-a.score)
 }
@@ -71,7 +88,7 @@ export function choose(s,p){
     if(o.blocked)continue
     const path=o.b===p?[]:route(s,p,o.b,true,B.maxPath)
     if(!path){o.blocked=far;continue}
-    if(o.job==='walk')s.wander(p,62)
+    if(o.job==='walk'){s.wander(p,62);p.wait+=B.walkTime}
     else{
       p.path=path;p.wait=o.time
       if(o.b!==p){

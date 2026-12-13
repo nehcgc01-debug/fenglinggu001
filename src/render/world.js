@@ -1,3 +1,4 @@
+import { B } from '../content/balance.js'
 import { MX, MY, floor, round, clamp, cell, X, Y, pictures, isAnimal, isTree, radius, widthInTiles } from '../sim/grid.js'
 import { Art } from '../art/sprites.js'
 import { hash2 } from './ground.js'
@@ -14,7 +15,7 @@ export function spriteOf(o){
   if(['mill','camp','fence'].includes(o.k))return o.k;
   return o.k+o.v;
 }
-export function drawWorld({c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen}){
+export function drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen}){
 function drawImg(id,x,y,w,h,flip=false){
   const img=Art[id];if(!img)return;
   w=round(w||img.width);h=round(h||img.height);
@@ -46,6 +47,7 @@ function drawObject(o,t){
   if(k==='rabbit'&&o.move)d-=Math.abs(Math.sin(o.move/4))*5;
   if(k==='fence'&&o.v){c.drawImage(Art.fence,6,0,8,17,round(x)-4,round(y)-15,8,17);return;}
   drawImg(img,x,y+d,w,h,o.face===-1);
+  if(o.wheat)drawImg('wheat3',x-6,y-9,9,13);
   if(k==='mill'){
     c.save();c.translate(x,y-58);
     c.rotate(t*.45+.54);
@@ -105,7 +107,13 @@ function ring(x,y,w,h,col){
     if(b>0)box(x+Math.sin(t+i)*2,y,2+3*b,1,b>.98?'#c6fffb':'#59deda');
   }
   ground.bridges(c);
-  const visible=[...sim.objects,...sim.animals,...sim.people].filter(o=>o.x>l-48&&o.x<l+vw+48&&o.y>u-16&&o.y<u+vh+111);
+  // Interpolate walking sprites only. Hit tests return the original entity.
+  const actors=[...sim.animals,...sim.people].map(a=>{
+    const prev=previous.get(a.id),f=sim.remainder/B.step
+    if(!prev||!a.move||Math.abs(a.x-prev.x)+Math.abs(a.y-prev.y)>8)return a
+    return {...a,x:prev.x+(a.x-prev.x)*f,y:prev.y+(a.y-prev.y)*f,move:prev.move+(a.move-prev.move)*f,entity:a}
+  })
+  const visible=[...sim.objects,...actors].filter(o=>o.x>l-48&&o.x<l+vw+48&&o.y>u-16&&o.y<u+vh+111);
   visible.sort((a,b)=>a.y-b.y||a.id-b.id);
   for(const o of visible)shadow(o);
   if(selected?.path?.length){
@@ -151,5 +159,5 @@ function ring(x,y,w,h,col){
     }
   }
   minimap(mc,ground,sim,l,u,vw,vh);
-  return visible;
+  return visible.map(o=>o.entity??o);
 }

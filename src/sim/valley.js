@@ -1,3 +1,4 @@
+import { arrival,crop,dawn,feel,livestock,winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { initPerson } from './villagers.js'
 import { ask } from './wishes.js'
@@ -35,6 +36,8 @@ export class Valley {
     }
     if(!data)this.populate();
     restore(this,data);
+    this.departures??=0
+    for(const k of ['eggs','wool','reserve','flour'])this.store[k]??=0
     this.index();
   }
   river(y){return -208+46*Math.sin(y/52)+20*Math.sin(y/103)+8*Math.sin(y/25);}
@@ -210,9 +213,13 @@ export class Valley {
   }
   step(dt){
     this.t+=dt;this.cooldown-=dt;this.rain=Math.max(0,this.rain-dt);this.arrival+=dt;
+    if(this.t%B.day<dt)dawn(this)
+    if(this.t%B.animalEvery<dt)livestock(this)
+    if(this.t%B.feelEvery<dt)feel(this)
     if(this.t%B.wishInterval<dt)ask(this);
     for(const o of this.growing){
       if(o.growth>=1){this.growing.delete(o);continue;}
+      if(winter(this)&&crop(o.k))continue
       const before=o.growth;
       o.growth=Math.min(1,o.growth+dt*(this.rain>0?B.rainBonus:1)/(B.growth[o.k]??B.growth.other));
       if(before<=.4&&o.growth>.4&&(isTree(o.k)||o.k==='rock'))this.replan();
@@ -220,7 +227,7 @@ export class Valley {
     for(const a of [...this.people,...this.animals]){
       const human=a.k==='person';
       if(human){
-        a.food=Math.max(0,a.food-dt*B.hunger);a.energy=Math.max(0,a.energy-dt*(B.fatigue[+!!a.path.length]));
+        a.food=Math.max(0,a.food-dt*B.hunger*(this.settings.survival?B.pressure:1));a.energy=Math.max(0,a.energy-dt*(B.fatigue[+!!a.path.length]));
         a.thought=Math.max(0,a.thought-dt);
       }
       if(a.path.length){
@@ -238,10 +245,7 @@ export class Valley {
         }
       }
     }
-    if(this.arrival>115&&this.capacity()>this.people.length&&this.store.food>this.people.length*2&&this.people.length<24){
-      const home=this.list('home')[0],p=this.add('person',home.x,home.y+10);
-      this.arrival=0;this.store.food-=3;this.event('people',p.name+'搬进了风铃谷');this.emit(p,'heart','');this.replan();
-    }
+    arrival(this)
   }
   snapshot(){return snapshot(this)}
 }

@@ -1,3 +1,4 @@
+import { crop,winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { W,H,X,Y,cell,isAnimal,labels,pictures,widthInTiles } from './grid.js'
 import { fulfill } from './wishes.js'
@@ -106,7 +107,7 @@ export class Commands{
           if(k==='person')s.event('people',o.name+'加入了村庄',s.t,tx)
           tx.cells.add(i)
         }else if(k==='grow'){
-          for(const o of s.growing)if(Math.hypot(o.x-x,o.y-y)<32+(cmd.radius??0)*14&&o.growth<1)tx.set(o,'growth',1)
+          for(const o of s.growing)if(!(winter(s)&&crop(o.k))&&Math.hypot(o.x-x,o.y-y)<32+(cmd.radius??0)*14&&o.growth<1)tx.set(o,'growth',1)
           tx.cells.add(i);s.emit({x,y},'sprout','')
         }else{
           const erase=k==='erase'

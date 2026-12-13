@@ -416,5 +416,14 @@ export const Art = (() => {
   sprite('sprout',21,21,()=>{
     line(10,18,10,8,'#518835',2);oval(6,9,5,4,'#95ca37');oval(15,6,5,4,'#72ba36');line(12,8,17,4,'#cced50',2);line(4,8,8,10,'#ddf560',2);
   });
+  sprite('egg',16,18,()=>{oval(8,10,6,7,edge);oval(8,10,5,6,'#ffd794');oval(7,8,4,5,'#fff8d4');dot(6,5,'white',2)})
+  sprite('wool',20,19,()=>{
+    for(const [x,y] of [[6,12],[13,12],[10,6]]){oval(x,y,6,6,edge);oval(x,y,5,5,'#edd8ba');oval(x-1,y-1,4,4,'#fff6de')}
+    line(9,7,11,7,'#b78a68');line(11,7,11,9,'#b78a68')
+  })
+  sprite('flour',19,22,()=>{
+    oval(9,14,8,7,edge);oval(9,14,7,6,'#ead19d');rect(4,2,11,7,cream)
+    box(3,7,13,2,oak);line(8,17,12,11,oak,2);dot(8,12,cut,2)
+  })
   return art;
 })();
