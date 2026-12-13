@@ -221,3 +221,25 @@ body:not(.paint) #undo{display:none}
 @media(min-width:901px){#resources span{padding:0 10px;min-width:62px}}
 @media(min-width:901px) and (max-width:1060px){#resources span{padding:0 5px;min-width:48px}}
 @media(max-width:600px){#resources span{padding:0 5px}}
+#panel.start{padding:24px 28px 18px;width:min(365px,92vw);max-height:94dvh;text-align:center;background:linear-gradient(#524036,#392823)}
+#panel.start::backdrop{background:linear-gradient(#1b353955,#2c242266);backdrop-filter:none}
+.crest{display:flex;align-items:center;gap:14px;justify-content:center}
+.crest i{height:1px;width:62px;background:#b68851;box-shadow:0 2px #251a19}
+.crest img{height:68px;animation:swing 3s infinite ease-in-out alternate;transform-origin:50% 0}
+@keyframes swing{from{rotate:-9deg}to{rotate:9deg}}
+.start h1{font-size:46px;letter-spacing:9px;padding-left:9px;line-height:1;margin:12px 0;font-family:"Noto Serif CJK SC",serif;color:#ffe7a4;text-shadow:0 3px #a25b29,0 6px #2a1916}
+.start .subtitle{color:#e2c295;letter-spacing:5px;margin:12px auto 24px}
+.journey{display:flex;gap:14px;width:100%;padding:13px;margin:12px 0;border:2px solid #251c19;border-radius:8px;box-shadow:inset 0 0 0 2px #906847,0 3px #2b1c16;background:#624632;font-size:18px}
+.journey img{width:42px;height:42px}
+.journey span{flex:1;text-align:left}
+.journey small{font-size:12px;display:block;margin-top:3px;font-weight:500}
+.journey:first-of-type{background:linear-gradient(#ffe79e,#f0ad51);box-shadow:inset 0 0 0 2px #ffe197,0 3px #281918;color:#472616;text-shadow:0 1px #ffed9f}
+.resume{padding:8px 12px;color:#ffda82}
+#panel.scene{display:flex;align-items:center;gap:18px;margin:auto auto 9dvh;width:min(610px,94vw);cursor:pointer}
+#panel.scene::backdrop{backdrop-filter:none;background:linear-gradient(transparent,#261c2333)}
+.scene>img{width:80px;max-width:22vw;border:3px solid #302021;box-shadow:0 0 0 2px #ad8358;border-radius:6px}
+.scene div{flex:1}
+.scene b{color:#ffdb82;letter-spacing:2px}
+.scene p{font-size:16px;min-height:3.5em;line-height:1.8}
+.scene small{display:block;text-align:right;color:#e4be82}
+@media(max-width:380px){#panel.start{padding:14px}.journey{gap:7px}.journey small{font-size:11px}}

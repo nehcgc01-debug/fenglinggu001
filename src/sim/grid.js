@@ -7,6 +7,7 @@ const names='小禾 阿木 栗子 米娅 阿布 桃子 白露 阿川 小满 小�
 const labels={tree:'阔叶树',pine:'松树',rock:'矿石',bush:'浆果丛',wheat:'麦田',home:'小木屋',mill:'风车磨坊',fence:'篱笆',camp:'篝火',chicken:'小鸡',rabbit:'野兔',sheep:'绵羊',grass:'草地',sand:'沙地',road:'小径',water:'水域',bridge:'木桥',person:'村民',clear:'清除',sun:'晴天',rain:'降雨',grow:'催生',erase:'清除',all:'自主',food:'食物',wood:'木材',stone:'石料',build:'建造',inspect:'观察'};
 const pictures={tree:'tree0',pine:'pine0',rock:'rock0',bush:'bush0',wheat:'wheat3',home:'home0',mill:'mill',fence:'fence',camp:'fire1',chicken:'chicken0',rabbit:'rabbit0',sheep:'sheep0',grass:'grass',sand:'sand',road:'road',water:'water',bridge:'bridge',person:'person100',clear:'erase',sun:'sun',rain:'cloud',grow:'sprout',erase:'erase',food:'apple',wood:'wood',stone:'rock0',build:'home0',inspect:'cursor'};
 const jobs={
+  span:['修西河桥','bridge'],visit:['去河边','water'],
   grind:['送麦磨粉','flour'],gather:['围炉夜话','fire1'],pack:['封存冬粮','apple'],repair:['修缮房屋','home0'],
   reap:['收割麦子','apple'],pick:['采摘浆果','apple'],chop:['采集木材','wood'],mine:['采集石料','rock0'],
   sleep:['休息','moon'],eat:['吃东西','apple'],walk:['散步','sprout'],chat:['和伙伴聊天','heart'],build:['建造小屋','home0'],tend:['照料麦田','wheat3'],plant:['种下树苗','tree0']

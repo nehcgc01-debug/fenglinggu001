@@ -1,3 +1,4 @@
+import { fog } from '../story/query.js'
 import { W, H, T, MX, MY, floor, clamp, cell, X, Y, isTree, widthInTiles } from '../sim/grid.js'
 import { rng } from '../sim/rng.js'
 /* Cache the organic terrain separately so a stroke only repaints nearby pixels. */
@@ -46,8 +47,9 @@ export class Ground {
     const i=(x>>4)+(y>>4)*W,k=this.sim.edits[i];
     let e=this.interp(this.e,x,y)+n*14+m*6+f*2;
     let d=this.interp(this.p,x,y)+n*7+m*6+f*2+(r-.5)*1.7;
+    if(this.sim.ground[i]==='broken'){e=-16+f*4;d=50}
     if(k){
-      if(k==='water'){
+      if(k==='water'||k==='broken'){
         const u=x&15,v=y&15,s=this.sim.ground;
         const shore=Math.min(s[i-1]==='water'||s[i-1]==='bridge'?19:u,s[i+1]==='water'||s[i+1]==='bridge'?19:15-u,
           s[i-W]==='water'||s[i-W]==='bridge'?19:v,s[i+W]==='water'||s[i+W]==='bridge'?19:15-v);
@@ -156,11 +158,12 @@ export class Ground {
   map(){
     const c=this.minimap.getContext('2d'),s=this.sim;
     c.fillStyle='#8cc652';c.fillRect(0,0,W*2,H*2);
-    const colors={water:'#22afcf',sand:'#f1d67a',grass:'#99cc54',road:'#efc878',bridge:'#c58a49'};
+    const colors={broken:'#467d91',water:'#22afcf',sand:'#f1d67a',grass:'#99cc54',road:'#efc878',bridge:'#c58a49'};
     for(let i=0;i<W*H;i++){
-      c.fillStyle=colors[s.ground[i]];c.fillRect(i%W*2,floor(i/W)*2,2,2);
+      c.fillStyle=fog(s,i)?"#bdcbbe":colors[s.ground[i]];c.fillRect(i%W*2,floor(i/W)*2,2,2);
     }
     for(const o of s.objects){
+      if(fog(s,cell(o.x,o.y)))continue
       const h=widthInTiles(o.k),x=floor((o.x+MX)/8),y=floor((o.y+MY)/8);
       c.fillStyle=h?'#a83d23':isTree(o.k)?'#3a903f':o.k==='rock'?'#858573':o.k==='wheat'?'#f5b941':'#659d3d';
       c.fillRect(x-1,y-1,h?6:3,h?5:3);

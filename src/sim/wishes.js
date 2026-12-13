@@ -22,7 +22,7 @@ export function fulfill(s,kind,by,tx,only){
   for(const p of s.people){
     if(only&&only!==p)continue
     for(const w of [...p.wishes]){
-      if(w.kind!==kind||kind==='bridge'&&w.id===kind&&wishes.bridge.missing(s,p))continue
+      if(w.kind!==kind||w.id==='木·桥'&&!s.bridgeBy||kind==='bridge'&&w.id===kind&&wishes.bridge.missing(s,p))continue
       const result={who:p.name,id:w.id,by,t:s.t}
       if(tx){tx.remove(p.wishes,w);tx.push(s.fulfilled,result)}
       else {p.wishes.splice(p.wishes.indexOf(w),1);s.fulfilled.push(result)}

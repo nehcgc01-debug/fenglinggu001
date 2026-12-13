@@ -1,3 +1,4 @@
+import { schedule } from '../story/engine.js'
 import { target,winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { traits } from '../content/characters.js'
@@ -14,6 +15,8 @@ export function scoreOptions(s,p){
   const night=s.t%B.day>398||s.t%B.day<105
   const reserved=new Set(s.people.map(q=>q.target))
   function offer(job,b,need,resource,reason,kind='',time=5,blocked='',story=0){
+    const boost=p.story?.boost
+    if(boost?.job===job&&boost.until>s.t){story+=boost.amount;reason=boost.reason??reason}
     const preference=kind===goal?B.priority:0
     if(preference&&!story)reason=(p.priority==='all'?'全村一起努力 · ':'记得你的安排 · ')+reason
     const parts={need,resource,distance:b?-Math.round(dist(p,b)*B.distance):0,preference,
@@ -21,6 +24,7 @@ export function scoreOptions(s,p){
     const score=Object.values(parts).reduce((a,b)=>a+b,0)
     options.push({job,b,parts,score,reason,time,blocked:blocked||(!b?far:'')})
   }
+  if(s.mode==='story')schedule(s,p,offer)
   const hungry=p.food<57
   offer('eat',p,p.food<32?360:hungry?112:0,0,'肚子饿了，吃点东西','',3,!S.food?shortage:!hungry?'还不饿':'')
   const tired=p.energy<35||night&&p.energy<83

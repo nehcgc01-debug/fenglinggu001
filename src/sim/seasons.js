@@ -4,8 +4,8 @@ import { remember } from './villagers.js'
 import { route } from './path.js'
 
 const seasons=['春','夏','秋','冬']
-export const seasonIndex=s=>Math.floor(s.t/B.day/B.seasonDays)%4
-export const season=s=>seasons[seasonIndex(s)]
+export const seasonIndex=s=>s.mode==='story'?Math.min(3,Math.floor(s.t/B.day/B.seasonDays)):Math.floor(s.t/B.day/B.seasonDays)%4
+export const season=s=>s.mode==='story'&&winter(s)?'长冬':seasons[seasonIndex(s)]
 export const winter=s=>seasonIndex(s)===3
 export const crop=k=>k==='wheat'||k==='bush'
 export const mood=s=>s.people.reduce((v,p)=>v+p.mood,0)/Math.max(1,s.people.length)
@@ -18,7 +18,7 @@ export function capacityLimit(s){
 
 export function dawn(s){
   const cold=winter(s),S=s.store
-  if(s.t%(B.day*B.seasonDays)<B.step)s.event(cold?'moon':'sprout',season(s)+'天到了')
+  if(s.t%(B.day*B.seasonDays)<B.step&&!(s.mode==='story'&&s.t>=4*B.day*B.seasonDays))s.event(cold?'moon':'sprout',season(s)+'天到了')
   if(cold){
     if(s.settings.survival){
       S.food=Math.floor(S.food*(1-B.spoilage))
@@ -38,7 +38,7 @@ export function dawn(s){
     if(cold&&house){
       const wool=Math.min(B.insulation,S.wool)
       S.wool-=wool
-      const price=B.heat-wool
+      const price=B.heat-wool+(s.mode==='story'?B.heatExtra:0)
       warm=S.wood>=price
       S.wood=Math.max(0,S.wood-price)
     }

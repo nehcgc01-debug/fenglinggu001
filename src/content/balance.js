@@ -1,5 +1,9 @@
 // One game unit is one second at 1×. All periods use simulation time.
 export const B = {
+  storyEvery:5, fogStep:36, duskBonus:200,craftBonus:148,helpBonus:94, bridgeDay:2,helpDay:4,bridgeWood:16,bridgeStone:6,
+  unlock:{bridge:0,rain:0,grow:4,camp:4,fence:4,home:8,mill:12},
+  longWinter:6,severity:1.15,heatExtra:2,winterFood:3,winterWood:4,winterBonds:45,
+  weights:{food:.35,wood:.25,homes:.2,bonds:.2},hold:.62,
   day:480, step:.25, start:164, memoryLimit:30, undoLimit:50,
   faith:24, reward:4, wishInterval:60, wishWait:180,
   cost:{rain:3,grow:2,home:6,mill:5,fence:1,camp:3,bridge:3},

@@ -1,3 +1,5 @@
+import { startStory,tickStory } from '../story/engine.js'
+import { fog } from '../story/query.js'
 import { arrival,crop,dawn,feel,livestock,winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { initPerson } from './villagers.js'
@@ -15,6 +17,7 @@ export class Valley {
     this.seed=seed;this.next=1;this.t=B.start;this.rain=0;this.people=[];this.objects=[];this.animals=[];this.log=[];
     this.store={food:35,wood:24,stone:12};this.goal='all';this.cooldown=0;this.arrival=0;
     this.ground=Array(W*H).fill('grass');this.edits={};
+    this.fragments=[];this.fired={};this.scenes=[];this.bridgeBy=null;this.result=null
     this.mode=mode;this.settings={free:false,survival:false};
     this.interventions=[];this.fulfilled=[];this.axes={guard:0,release:0};
     this.faith=B.faith;this.earned=0;this.remainder=0;this.decisions=0;
@@ -36,6 +39,7 @@ export class Valley {
     }
     if(!data)this.populate();
     restore(this,data);
+    if(!data&&this.mode==='story')startStory(this)
     this.departures??=0
     for(const k of ['eggs','wool','reserve','flour'])this.store[k]??=0
     this.index();
@@ -75,7 +79,7 @@ export class Valley {
   }
   original(i){
     const x=X(i),y=Y(i),e=this.elevation(x,y);
-    if(y===8&&x>=-264&&x<=-152)return 'bridge';
+    if(y===8&&x>=-264&&x<=-152)return this.mode==='story'?'broken':'bridge';
     return e<0?'water':e<7?'sand':this.road(x,y)<0?'road':'grass';
   }
   populate(){
@@ -138,7 +142,7 @@ export class Valley {
   index(){
     this.block=new Uint8Array(W*H);
     this.growing=new Set();this.byId=new Map();this.byType={};
-    for(let i=0;i<W*H;i++)if(this.ground[i]==='water')this.block[i]=1;
+    for(let i=0;i<W*H;i++)if(this.ground[i]==='water'||this.ground[i]==='broken'||fog(this,i))this.block[i]=1;
     for(const o of this.objects){
       if(o.growth<1)this.growing.add(o);
       this.byId.set(o.id,o);(this.byType[o.k]??=[]).push(o);
@@ -174,7 +178,7 @@ export class Valley {
     const size=widthInTiles(k),i=cell(x,y);
     if(Math.abs(x)>=MX-16*size||Math.abs(y)>=MY-16*size)return false;
     for(let j=-size;j<=0;j++)for(let t=-size;t<=size;t++){
-      if(this.ground[i+t+j*W]==='water'||this.ground[i+t+j*W]==='bridge'&&size)return false;
+      if(fog(this,i+t+j*W)||this.ground[i+t+j*W]==='broken'||this.ground[i+t+j*W]==='water'||this.ground[i+t+j*W]==='bridge'&&size)return false;
     }
     if(k==='person'||isAnimal(k))return !this.block[i];
     if(this.ground[i]==='bridge'||this.people.some(p=>p!==worker&&Math.abs(p.x-x)<radius(k)&&Math.abs(p.y-y)<radius(k)))return false;
@@ -205,10 +209,12 @@ export class Valley {
   choose(p){ return choose(this,p); }
   finish(p){ return finish(this,p); }
   advance(dt){
+    if(this.result||this.scenes.length)return
     this.remainder+=dt;
     while(this.remainder+1e-10>=B.step){
       this.remainder=Math.max(0,this.remainder-B.step);
       this.step(B.step);
+      if(this.scenes.length||this.result){this.remainder=0;break}
     }
   }
   step(dt){
@@ -227,7 +233,7 @@ export class Valley {
     for(const a of [...this.people,...this.animals]){
       const human=a.k==='person';
       if(human){
-        a.food=Math.max(0,a.food-dt*B.hunger*(this.settings.survival?B.pressure:1));a.energy=Math.max(0,a.energy-dt*(B.fatigue[+!!a.path.length]));
+        a.food=Math.max(0,a.food-dt*B.hunger*(this.settings.survival?B.pressure:this.mode==='story'&&winter(this)?B.severity:1));a.energy=Math.max(0,a.energy-dt*(B.fatigue[+!!a.path.length]));
         a.thought=Math.max(0,a.thought-dt);
       }
       if(a.path.length){
@@ -246,6 +252,7 @@ export class Valley {
       }
     }
     arrival(this)
+    if(this.mode==='story'&&this.t%B.storyEvery<dt)tickStory(this)
   }
   snapshot(){return snapshot(this)}
 }

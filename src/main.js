@@ -1,3 +1,5 @@
+import { dialogue } from './ui/dialogue.js'
+import { showMenu } from './ui/menu.js'
 import { B } from './content/balance.js'
 import { season } from './sim/seasons.js'
 import { saveKey } from './sim/save.js'
@@ -33,8 +35,9 @@ let sim,ground,particles=[],visible=[];
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
-function loadGame(data,seed=571){
-  previous.clear();sim=new Valley(seed,data);ground=new Ground(sim);particles=[];
+let atMenu=true
+function loadGame(data,seed=571,mode='sandbox'){
+  previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
   sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
   sim.redraw=cells=>ground.refresh(cells);
   sim.changed=()=>ground.map();
@@ -95,7 +98,7 @@ function setTool(n){
 function options(){
   const el=$('#options'),items=tools[tool][2];
   el.hidden=items.length<2&&!paintable();
-  let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+(price(sim,k)?' · '+price(sim,k):'')+'</button>').join(''):'';
+  let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+(sim.mode==='story'&&sim.earned<B.unlock[k]?' · 待解锁':price(sim,k)?' · '+price(sim,k):'')+'</button>').join(''):'';
   if(paintable()){
     if(html)html+='<i class="sep"></i>';
     for(const size of [1,3,5])html+='<button class="brush '+(brush===size?'active':'')+'" data-size="'+size+'" title="'+size+' × '+size+'" aria-label="'+size+' 格画笔"><i style="width:'+(size*2+4)+'px;height:'+(size*2+4)+'px"></i></button>';
@@ -123,7 +126,15 @@ function init(){
   $('#resources').innerHTML=resources.map(([id,name])=>'<span title="'+name+'">'+icon(id)+'<b></b></span>').join('');
   let data;
   try{data=JSON.parse(localStorage.getItem(saveKey));}catch{}
-  loadGame([1,2].includes(data?.version)?data:null);
+  loadGame(null)
+  const resume=[1,2].includes(data?.version)
+  showMenu(panel,icon,resume,mode=>{
+    atMenu=false
+    if(mode==='continue')loadGame(data)
+    else if(mode==='story')loadGame(null,571,'story')
+    setTool(0);setSpeed(1);updateHUD();render()
+    if(sim.scenes.length)playScene()
+  })
   setTool(0);setSpeed(1);updateHUD();render();
 }
 const panel=$('#panel'),detail=$('#detail');
@@ -188,6 +199,7 @@ function showPanel(screen){
     html=heading('people','风铃谷')+'<p>第 '+day(sim.t)+' 天　'+clockText(sim.t)+'　·　居民 '+sim.people.length+'　·　床位 '+sim.capacity()+'</p>'+
       '<div class="inset">'+row(...resources.slice(1).map(([id,n],i)=>'<span>'+icon(id)+' '+n+' '+[sim.store.food,sim.store.wood,sim.store.stone,sim.faith][i]+'</span>'))+'</div>'+
       '<div class="inset">'+row(...[['flour','面粉',sim.store.flour],['egg','蛋',sim.store.eggs],['wool','羊毛',sim.store.wool],['apple','冬储',sim.store.reserve]].map(([id,n,v])=>'<span>'+icon(id)+' '+n+' '+v+'</span>'))+'<p>面粉和蛋为累计产量，已计入食物。冬储会在冬日开仓。</p></div>'+
+      (sim.mode==='story'?'<h3>风的记忆 · '+sim.fragments.length+'</h3><p>累计信仰 '+sim.earned+'。达到 4 可催生、点篝火和立篱笆，8 可盖屋，12 可建磨坊。木桥与雨从醒来时就可使用。</p>':'')+
       '<h3>全村优先任务</h3>'+priorities(sim.goal)+'<p>单独安排过任务的居民会保留个人目标。</p>'+
       '<h3>居民名册</h3><div class="list">'+sim.people.map(p=>'<button data-action="see-'+p.id+'">'+icon(portraits(p))+p.name+'<span>'+task(p)+'　›</span></button>').join('')+'</div>';
   }
@@ -200,6 +212,7 @@ function showPanel(screen){
   panel.scrollTop=0;
 }
 function save(manual=false){
+  if(atMenu)return false
   try{localStorage.setItem(saveKey+(manual?'-manual':''),JSON.stringify(sim.snapshot()));return true;}
   catch{return false;}
 }
@@ -232,7 +245,7 @@ function handleAction(e){
     const ok=save(true);panel.close();toast(ok?'手动存档已保存':'浏览器存储空间不足或不可用');
   }else if(action.startsWith('confirm-')){
     const data=action==='confirm-restore'?readManual():null;
-    panel.close();loadGame(data,1+floor(Math.random()*999999));setTool(0);setSpeed(1);updateHUD();save();
+    panel.close();loadGame(data,1+floor(Math.random()*999999),sim.mode);setTool(0);setSpeed(1);updateHUD();save();
     toast(data?'已读取手动存档':'新的风铃谷已生成');
   }else if(action.startsWith('see-')){
     const p=sim.people.find(a=>a.id===+action.slice(4));
@@ -268,11 +281,15 @@ function music(){
   if(sound&&audioCtx.currentTime>=nextNote){
     const tune=[659,587,493,440,392,440,493,587,659,784,880,784,659,587,493,392];
     chime(tune[note],.046,1.5);if(note%4===0)chime([196,220,165,147][note/4],.06,3);
+    for(let voice=0;voice<sim.fragments.length;voice++){
+      if(note%8===voice%8)chime(tune[(note+voice+3)%tune.length]*2,.015,2.4)
+    }
     nextNote=audioCtx.currentTime+([.62,.62,.6,1.7][note%4]);note=(note+1)%tune.length;
   }
 }
 init();
 panel.addEventListener('click',e=>{
+  if(panel.classList.contains('start')||panel.classList.contains('scene'))return
   if(e.target===panel){
     const r=panel.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
@@ -416,6 +433,14 @@ window.addEventListener('resize',resize);
 window.addEventListener('pagehide',()=>save());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 let last=performance.now(),hudTime=0,saveTime=0;
+function playScene(){
+  keys.clear()
+  if(sim.scenes.length)dialogue(panel,sim.scenes[0],()=>{
+    sim.commands.execute({type:'read'})
+    playScene()
+  })
+  else if(sim.result){setSpeed(0);toast(sim.result.held?'长冬过去了，炊烟还在。':'长冬里，风又围住了山谷。')}
+}
 function frame(now){
   const dt=clamp((now-last)/1000,0,.1);last=now;
   if(!panel.open){
@@ -434,6 +459,7 @@ function frame(now){
     for(const p of particles)p.age+=dt;
     particles=particles.filter(p=>p.age<1.65);
     render();
+    if(sim.scenes.length||sim.result&&speed)playScene()
     if(now-hudTime>240){hudTime=now;updateHUD();}
     if(now-saveTime>15000){saveTime=now;save();}
   }

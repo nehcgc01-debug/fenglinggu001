@@ -1,3 +1,4 @@
+import { fog,westBridge } from '../story/query.js'
 import { crop,winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { W,H,X,Y,cell,isAnimal,labels,pictures,widthInTiles } from './grid.js'
@@ -75,10 +76,16 @@ export class Commands{
     const s=this.sim,k=cmd.type,tx=new Delta(s)
     const last=this.history.at(-1)
     const group=stroke&&last?.stroke===stroke?last:{stroke,deltas:[],t:s.t}
+    // Reading a scene is reversible but doesn't consume a terrain undo slot.
+    if(k==='read'&&s.scenes.length){
+      const scene=s.scenes.shift()
+      return {ok:true,inverse:()=>s.scenes.unshift(scene)}
+    }
     const cost=price(s,k)
     const power=k in B.cost
     const charged=power&&(!group.deltas.length||place.includes(k))
     const fail=error=>({ok:false,error})
+    if(s.mode==='story'&&s.earned<(B.unlock[k]??0))return fail('再收集一些信仰，就能使用这份力量')
     if(charged&&cost>s.faith)return fail('信仰还不够，先听听大家的心愿吧')
     if(k==='priority'||k==='goal'){
       if(!targets.includes(cmd.value))return fail('没有这项任务')
@@ -94,8 +101,11 @@ export class Commands{
       s.event(pictures[k],s.rain?'开始下雨了':'天空放晴了',s.t,tx)
     }else if(place.includes(k)||terrain.includes(k)||k==='erase'||k==='grow'){
       const cells=new Set(cmd.cells??[cmd.cell])
+      const span=s.mode==='story'&&westBridge.some(i=>cells.has(i))
+      if(span&&(k==='bridge'||k==='erase'))for(const i of westBridge)cells.add(i)
       for(const i of cells){
         if(!Number.isInteger(i)||i<0||i>=W*H)continue
+        if(fog(s,i)||s.mode==='story'&&westBridge.includes(i)&&!['bridge','erase'].includes(k))continue
         const x=X(i),y=Y(i)
         if(place.includes(k)){
           if(!s.valid(k,x,y))continue
@@ -130,6 +140,8 @@ export class Commands{
         }
       }
       if(!tx.cells.size)return fail('这里放不下，试试旁边吧')
+      if(span&&k==='bridge')tx.set(s,'bridgeBy','god')
+      if(span&&k==='erase')tx.set(s,'bridgeBy',null)
       s.replan(tx);s.redraw(tx.cells)
     }else return fail('没有这项操作')
     if(charged){

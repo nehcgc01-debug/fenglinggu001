@@ -3,7 +3,7 @@ import { MX, MY, floor, round, clamp, cell, X, Y, pictures, isAnimal, isTree, ra
 import { Art } from '../art/sprites.js'
 import { hash2 } from './ground.js'
 import { minimap } from './minimap.js'
-import { glow } from './fx.js'
+import { glow,landmarks } from './fx.js'
 export function spriteOf(o){
   if(o.k==='person'){
     const frame=o.move?1+floor(o.move/3.5)%2:0;
@@ -124,6 +124,7 @@ function ring(x,y,w,h,col){
     if(tall&&sim.people.some(p=>p.y<o.y&&o.y-p.y<Art[spriteOf(o)].height-7&&Math.abs(o.x-p.x)<(isTree(o.k)?18:24)))c.globalAlpha=.53;
     drawObject(o,t);c.globalAlpha=1;
   }
+  landmarks(c,sim,Art,l,u,vw,vh,t)
   const hour=(sim.t/20)%24,dark=clamp(Math.max((hour-17)/3.5,(7.2-hour)/2.5),0,1);
   if(dark>0){
     if(hour>=17)box(l,u,vw,vh,'rgba(255,128,25,'+Math.sin(dark*Math.PI)*.26+')');

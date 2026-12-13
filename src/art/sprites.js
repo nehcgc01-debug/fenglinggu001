@@ -425,5 +425,25 @@ export const Art = (() => {
     oval(9,14,8,7,edge);oval(9,14,7,6,'#ead19d');rect(4,2,11,7,cream)
     box(3,7,13,2,oak);line(8,17,12,11,oak,2);dot(8,12,cut,2)
   })
+  sprite('bell',24,42,()=>{
+    line(11,0,11,10,edge,2);rect(9,6,6,5,cut)
+    shape([[3,21],[5,16],[6,11],[9,8],[15,8],[18,11],[19,16],[21,21]],edge)
+    shape([[5,19],[7,12],[10,10],[14,10],[17,12],[19,19]],'#d87830')
+    box(8,12,8,6,'#ffcd5c');box(8,12,2,4,cream);rect(2,19,20,5,cut);box(4,20,15,1,'#ffef98')
+    line(11,23,11,32,timber,2);dot(10,24,edge,4);dot(11,24,cut,2)
+    rect(9,29,6,12,'#319895');box(10,30,2,9,'#83e3c2');box(9,30,6,2,'#e46441')
+  })
+  sprite('broken',16,24,()=>{
+    for(let n=0;n<2;n++){
+      const y=num(4,16)
+      rect(n*8,y,7,22-y,timber);box(n*8+1,y+1,5,2,cut)
+      dot(n*8+3,19,edge)
+    }
+    box(0,21,16,3,edge);box(0,21,16,1,oak)
+  })
+  sprite('fog',32,32,()=>{
+    box(0,0,32,32,'#abbfbb')
+    for(let n=0;n<40;n++)box(num(0,30),num(0,31),num(2,15),num(1,3),pick(['#c2d1c7','#b7c9c5','#a1babc']))
+  })
   return art;
 })();

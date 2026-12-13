@@ -1,9 +1,11 @@
+import { storyWork } from '../story/engine.js'
 import { winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { fulfill } from './wishes.js'
 import { bond } from './villagers.js'
 import { dist,floor, labels, pictures } from '../sim/grid.js'
 export function finish(sim,p){
+    if(sim.mode==='story')storyWork(sim,p)
     const o=sim.byId.get(p.target),s=sim.store;
     const earn=(key,count)=>{
       s[key]+=count;
