@@ -243,3 +243,21 @@ body:not(.paint) #undo{display:none}
 .scene p{font-size:16px;min-height:3.5em;line-height:1.8}
 .scene small{display:block;text-align:right;color:#e4be82}
 @media(max-width:380px){#panel.start{padding:14px}.journey{gap:7px}.journey small{font-size:11px}}
+#journal{position:absolute;left:var(--gap);top:calc(86px + var(--gap));font-size:13px;padding:4px 10px;gap:8px;color:#ffda82}
+#journal img{height:25px}
+body.paint #journal,body:has(#detail:not([hidden])) #journal{display:none}
+@media(max-width:900px){#journal{top:140px}}
+@media(max-width:600px){#journal{top:124px;font-size:12px;padding:2px 7px}}
+@media(max-height:570px){#journal{display:none}}
+#speech{position:absolute;max-width:206px;font-size:14px;line-height:1.55;font-weight:bold;translate:-50% -100%;background:#fff4d8;color:#422820;border:2px solid #392829;border-radius:9px;padding:5px 10px;box-shadow:0 3px #432c2766}
+#speech:after{content:"";position:absolute;bottom:-5px;left:50%;width:9px;height:9px;rotate:45deg;background:#fff4d8}
+#panel label{display:block;color:#ffda82;font-size:13px;margin:10px 0}
+#panel input{display:block;user-select:text;font:inherit;width:100%;padding:9px;color:#fff4d8;border:1px solid #9b765b;border-radius:5px;background:#271e1d;margin-top:4px}
+#panel .memory{border-left:3px solid #ce9b5f;margin:12px 0;padding:2px 12px}
+#panel .memory p{margin:0}
+#panel .memory b{font-size:13px;color:#ffda82}
+#panel .numbers{display:flex;gap:5px;text-align:center}
+#panel .numbers p{flex:1;font-size:12px}
+#panel .numbers strong{display:block;font-size:21px;color:#ffdc8b}
+#detail #diary{font-size:13px;color:#ffdc8b}
+body:has(.start) #hud{visibility:hidden}

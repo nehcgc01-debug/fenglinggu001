@@ -136,7 +136,7 @@ export class Ground {
   redetail(i){
     const x=X(i)+MX-8,y=Y(i)+MY-8,c=this.detail.getContext('2d');
     c.clearRect(x,y,16,16);
-    if(this.sim.ground[i]==='water'||this.fields.has(i))return
+    if(this.sim.edits[i]==='water'||this.fields.has(i))return
     if(!this.sim.edits[i]){c.drawImage(this.pristine,x,y,T,T,x,y,T,T);return}
     c.fillStyle=this.sim.ground[i]==='grass'?'#58883c66':'#fff4b54a';
     for(let n=0;n<6;n++)c.fillRect(x+floor(hash2(i,n)*14),y+floor(hash2(n,i)*16),2,1);
@@ -156,24 +156,32 @@ export class Ground {
     this.repaint(X(i)+MX-8,Y(i)+MY-8,T,T);this.redetail(i);
   }
   map(){
-    const c=this.minimap.getContext('2d'),s=this.sim;
-    c.fillStyle='#8cc652';c.fillRect(0,0,W*2,H*2);
-    const colors={broken:'#467d91',water:'#22afcf',sand:'#f1d67a',grass:'#99cc54',road:'#efc878',bridge:'#c58a49'};
+    const c=this.minimap.getContext('2d'),s=this.sim,stride=W*2
+    this.miniPixels??=c.createImageData(stride,H*2)
+    this.bridgeCells=[]
+    const pixels=new Uint32Array(this.miniPixels.data.buffer)
+    const colors={broken:color('467d91'),water:color('22afcf'),sand:color('f1d67a'),grass:color('99cc54'),road:color('efc878'),bridge:color('c58a49')}
     for(let i=0;i<W*H;i++){
-      c.fillStyle=fog(s,i)?"#bdcbbe":colors[s.ground[i]];c.fillRect(i%W*2,floor(i/W)*2,2,2);
+      if(s.ground[i]==='bridge')this.bridgeCells.push(i)
+      const p=i%W*2+floor(i/W)*stride*2
+      pixels[p]=pixels[p+1]=pixels[p+stride]=pixels[p+stride+1]=fog(s,i)?color('bdcbbe'):colors[s.ground[i]]
     }
+    const building=color('a83d23'),wood=color('3a903f'),stone=color('858573'),crop=color('f5b941'),other=color('659d3d')
     for(const o of s.objects){
       if(fog(s,cell(o.x,o.y)))continue
-      const h=widthInTiles(o.k),x=floor((o.x+MX)/8),y=floor((o.y+MY)/8);
-      c.fillStyle=h?'#a83d23':isTree(o.k)?'#3a903f':o.k==='rock'?'#858573':o.k==='wheat'?'#f5b941':'#659d3d';
-      c.fillRect(x-1,y-1,h?6:3,h?5:3);
-      if(h){c.fillStyle='#ffe595';c.fillRect(x,y+1,4,3);}
+      const h=widthInTiles(o.k),x=floor((o.x+MX)/8),y=floor((o.y+MY)/8)
+      const tint=h?building:isTree(o.k)?wood:o.k==='rock'?stone:o.k==='wheat'?crop:other
+      for(let j=-1;j<(h?4:2);j++)for(let a=-1;a<(h?5:2);a++){
+        if(x+a<0||x+a>=stride)continue
+        pixels[x+a+(y+j)*stride]=h&&j>=1&&j<=3&&a>=0&&a<4?color('ffe595'):tint
+      }
     }
+    c.putImageData(this.miniPixels,0,0)
   }
   bridges(c){
     const s=this.sim;
     const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
-    for(let i=0;i<W*H;i++)if(s.ground[i]==='bridge'){
+    for(const i of this.bridgeCells){
       const x=X(i)-8,y=Y(i)-8;
       const vertical=(s.ground[i+W]==='bridge'||s.ground[i-W]==='bridge')&&s.ground[i+1]!=='bridge'&&s.ground[i-1]!=='bridge';
       c.save();c.translate(x+8,y+8);if(vertical)c.rotate(Math.PI/2);

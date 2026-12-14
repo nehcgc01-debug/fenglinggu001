@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build && vite build --mode single && node -e \"require('node:fs').renameSync('dist-single/index.html','dist-single/windvale.html')\"",
     "test": "vitest run",
-    "sim": "node tools/headless.mjs"
+    "sim": "node tools/headless.mjs",
+    "endings": "node tools/endings.mjs"
   },
   "devDependencies": {
     "vite": "^7.3.1",

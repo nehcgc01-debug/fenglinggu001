@@ -1,9 +1,11 @@
+import { fog } from '../story/query.js'
+import { winter,seasonIndex } from '../sim/seasons.js'
 import { B } from '../content/balance.js'
 import { MX, MY, floor, round, clamp, cell, X, Y, pictures, isAnimal, isTree, radius, widthInTiles } from '../sim/grid.js'
 import { Art } from '../art/sprites.js'
 import { hash2 } from './ground.js'
 import { minimap } from './minimap.js'
-import { glow,landmarks } from './fx.js'
+import { glow,landmarks,wind } from './fx.js'
 export function spriteOf(o){
   if(o.k==='person'){
     const frame=o.move?1+floor(o.move/3.5)%2:0;
@@ -14,6 +16,37 @@ export function spriteOf(o){
   if(isAnimal(o.k))return o.k+(o.move?floor(o.move/3)%2:0);
   if(['mill','camp','fence'].includes(o.k))return o.k;
   return o.k+o.v;
+}
+// Each shadow has a small, finite set of pixel silhouettes. Rasterise each once.
+const shadows=new Map()
+function shadow(c,o){
+  const {k,x,y}=o
+  if(k==='wheat')return
+  const w=isTree(k)?round((k==='tree'?22:16)*(.4+.6*o.growth)):0
+  const key=w?'tree'+w:k
+  let img=shadows.get(key)
+  if(!img){
+    img=document.createElement('canvas')
+    img.width=88;img.height=40
+    const g=img.getContext('2d'),r=radius(k)
+    g.translate(40,25)
+    function oval(cx,cy,rx,ry,color){
+      g.fillStyle=color
+      for(let j=-ry;j<=ry;j++){
+        const dx=round(Math.sqrt(1-j*j/(ry+.4)**2)*rx)
+        g.fillRect(cx-dx,cy+j,dx*2+1,1)
+      }
+    }
+    if(w){
+      oval(9,-2,w,round(w/2),'#244e384a')
+      oval(3,-1,10,4,'#23472c4d')
+    }else if(widthInTiles(k)){
+      oval(6,-3,r+6,9,'#31512e59')
+      g.fillStyle='#40573144';g.fillRect(-r+5,-24,2*r+9,21)
+    }else oval(2,-1,r+(k==='person'?3:2),round(r*.48),'#263d295e')
+    shadows.set(key,img)
+  }
+  c.drawImage(img,round(x)-40,round(y)-25)
 }
 export function drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen}){
 function drawImg(id,x,y,w,h,flip=false){
@@ -68,18 +101,6 @@ function drawObject(o,t){
     }
   }
 }
-function shadow(o){
-  const {k,x,y}=o;
-  if(k==='wheat')return;
-  const r=radius(k);
-  if(isTree(k)){
-    const w=round((k==='tree'?22:16)*(.4+.6*o.growth));
-    blob(x+9,y-2,w,round(w/2),'#244e384a');
-    blob(x+3,y-1,10,4,'#23472c4d');
-  }else if(widthInTiles(k)){
-    blob(x+6,y-3,r+6,9,'#31512e59');box(x-r+5,y-24,2*r+9,21,'#40573144');
-  }else blob(x+2,y-1,r+(k==='person'?3:2),round(r*.48),'#263d295e');
-}
 function thought(p,t){
   const x=round(p.x),y=round(p.y-43+Math.sin(t*3+p.id));
   box(x-8,y,17,15,'#452e29');box(x-10,y+2,21,11,'#452e29');box(x-1,y+15,5,2,'#452e29');box(x,y+17,2,2,'#452e29');
@@ -91,7 +112,7 @@ function ring(x,y,w,h,col){
     box(x+i*w+(i===1?-5:0),y+j*h,6,2,col);box(x+i*w,y+j*h+(j===1?-5:0),2,7,col);
   }
 }
-  const l=round(cx-vw/2),u=round(cy-vh/2),t=sim.t-164;
+  const l=round(cx-vw/2),u=round(cy-vh/2),t=sim.t-B.start+sim.remainder;
   c.setTransform(1,0,0,1,-l,-u);
   c.drawImage(ground.base,-MX,-MY);c.drawImage(ground.detail,-MX,-MY);
   for(const [x,y,q] of ground.water){
@@ -113,18 +134,31 @@ function ring(x,y,w,h,col){
     if(!prev||!a.move||Math.abs(a.x-prev.x)+Math.abs(a.y-prev.y)>8)return a
     return {...a,x:prev.x+(a.x-prev.x)*f,y:prev.y+(a.y-prev.y)*f,move:prev.move+(a.move-prev.move)*f,entity:a}
   })
-  const visible=[...sim.objects,...actors].filter(o=>o.x>l-48&&o.x<l+vw+48&&o.y>u-16&&o.y<u+vh+111);
+  const onScreen=o=>o.x>l-48&&o.x<l+vw+48&&o.y>u-16&&o.y<u+vh+111
+  const visible=sim.objects.filter(onScreen)
+  for(const a of actors)if(onScreen(a))visible.push(a)
   visible.sort((a,b)=>a.y-b.y||a.id-b.id);
-  for(const o of visible)shadow(o);
+  for(const o of visible)shadow(c,o);
   if(selected?.path?.length){
     for(const i of selected.path)blob(X(i),Y(i),2,2,'#fff1a5');
   }
   for(const o of visible){
     const tall=isTree(o.k)||widthInTiles(o.k);
-    if(tall&&sim.people.some(p=>p.y<o.y&&o.y-p.y<Art[spriteOf(o)].height-7&&Math.abs(o.x-p.x)<(isTree(o.k)?18:24)))c.globalAlpha=.53;
+    if(tall){
+      const height=Art[spriteOf(o)].height-7,half=isTree(o.k)?18:24
+      for(const p of sim.people)if(p.y<o.y&&o.y-p.y<height&&Math.abs(o.x-p.x)<half){c.globalAlpha=.53;break}
+    }
     drawObject(o,t);c.globalAlpha=1;
   }
   landmarks(c,sim,Art,l,u,vw,vh,t)
+  if(winter(sim)){
+    box(l,u,vw,vh,'#e2f6ff52')
+    for(let n=0;n<100;n++){
+      const x=l+(hash2(n,4)*vw+t*4)%vw+Math.sin(t+n)*3
+      const y=u+(hash2(n,2)*vh+t*(9+n%8))%vh
+      box(x,y,1+n%2,1+n%2,'#fffefacd')
+    }
+  }else if(seasonIndex(sim)===2)box(l,u,vw,vh,'#ff982525')
   const hour=(sim.t/20)%24,dark=clamp(Math.max((hour-17)/3.5,(7.2-hour)/2.5),0,1);
   if(dark>0){
     if(hour>=17)box(l,u,vw,vh,'rgba(255,128,25,'+Math.sin(dark*Math.PI)*.26+')');
@@ -139,6 +173,7 @@ function ring(x,y,w,h,col){
       box(x,y,1,4,'#cff9ff9e');box(x+1,y+4,1,3,'#cff9ff7a');
     }
   }
+  wind(c,sim,l,u,vw,vh,t)
   if(showThoughts)for(const p of sim.people)if((p.wishes.length||p.thought>0)&&p!==selected)thought(p,t);
   if(selected){
     const img=Art[spriteOf(selected)];
@@ -153,7 +188,7 @@ function ring(x,y,w,h,col){
     if(tool!==0&&mode!=='sun'&&mode!=='rain'){
       const i=cell(mouse.x,mouse.y),x=X(i),y=Y(i);
       const size=paintable()?8*brush:widthInTiles(mode)?24:8;
-      const ok=paintable()||sim.valid(mode,x,y);
+      const ok=!fog(sim,i)&&(sim.ground[i]!=='broken'||mode==='bridge')&&(paintable()||sim.valid(mode,x,y));
       box(x-size,y-size,2*size,2*size,ok?'#fff9ac55':'#ff5d505f');
       ring(x,y,size,size,ok?'#fff9b9':'#ff6555');
       if(!paintable()){c.globalAlpha=.64;drawImg(pictures[mode],x,y);c.globalAlpha=1;}

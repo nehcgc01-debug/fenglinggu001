@@ -9,10 +9,17 @@ export function request(s,p,kind,id=kind,content=wishes[kind]){
   s.event(content.icon,p.name+'许愿了 · '+content.text)
 }
 export function ask(s){
+  const open={}
+  for(const p of s.people)for(const w of p.wishes)open[w.kind]=(open[w.kind]??0)+1
   for(const p of s.people){
     if(p.wishes.length||p.wishAfter>s.t)continue
     for(const [kind,rule] of Object.entries(wishes)){
-      if(rule.need(s,p)&&rule.missing(s,p)){request(s,p,kind);break}
+      if((open[kind]??0)>=B.simultaneous)continue
+      if(rule.need(s,p)&&rule.missing(s,p)){
+        request(s,p,kind)
+        open[kind]=(open[kind]??0)+1
+        break
+      }
     }
   }
 }
@@ -30,7 +37,7 @@ export function fulfill(s,kind,by,tx,only){
       put(p,'mood',clamp(p.mood+10,0,100))
       add(s,'faith',B.reward)
       add(s,'earned',B.reward)
-      add(s.axes,by==='god'?'guard':'release',by==='god'?B.guard:B.release)
+      add(s.axes,by==='god'?'guard':'release',by==='god'?B.answerGuard:B.release)
       const msg=(by==='god'?'守护神':by)+'回应了'+p.name+'的心愿 · '+w.text
       remember(s,p,msg,tx)
       s.event('heart',msg,s.t,tx)

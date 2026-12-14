@@ -1,3 +1,4 @@
+import { divineAnswers } from '../content/wishes.js'
 import { fog,westBridge } from '../story/query.js'
 import { crop,winter } from './seasons.js'
 import { B } from '../content/balance.js'
@@ -148,6 +149,7 @@ export class Commands{
       tx.add(s,'faith',-cost);tx.add(s.axes,'guard',B.guard)
       tx.push(s.interventions,{t:s.t,type:k,cell:tx.cells.values().next().value,cost})
     }
+    if(charged&&divineAnswers[k])fulfill(s,divineAnswers[k],'god',tx)
     if(charged||k==='sheep'||k==='bridge')fulfill(s,k,'god',tx)
     group.deltas.push(tx)
     if(group!==last)this.history.push(group)

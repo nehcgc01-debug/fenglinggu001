@@ -29,3 +29,14 @@ export function landmarks(c,s,art,l,u,w,h,t){
     c.drawImage(art.bell,-7,0,14,25);c.restore()
   }
 }
+
+export function wind(c,s,l,u,w,h,t){
+  const weight=Math.tanh((s.axes.guard-s.axes.release)/7)
+  const speed=33-weight*14
+  c.fillStyle='#fff8d795'
+  for(let n=0;n<22;n++){
+    const x=l+(n*113+t*speed)%(w+20)-20,y=u+(57*n)%h+Math.sin(t+n)*(7-4*weight)
+    c.fillRect(Math.round(x),Math.round(y),Math.round(6-3*weight),weight>.3?2:1)
+    if(n%3===0)c.fillRect(Math.round(x+9),Math.round(y-1),2,1)
+  }
+}

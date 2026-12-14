@@ -1,4 +1,4 @@
-import { startStory,tickStory } from '../story/engine.js'
+import { startStory,tickStory,sandboxStory } from '../story/engine.js'
 import { fog } from '../story/query.js'
 import { arrival,crop,dawn,feel,livestock,winter } from './seasons.js'
 import { B } from '../content/balance.js'
@@ -85,7 +85,7 @@ export class Valley {
   populate(){
     const r=this.random;
     for(let i=0;i<W*H;i++)this.ground[i]=this.original(i);
-    
+
     const put=(...args)=>this.add(...args);
     put('home',-95,-33,0);put('home',-20,-69,1);put('home',64,97,0);
     put('mill',150,-26);put('camp',0,11);
@@ -219,7 +219,15 @@ export class Valley {
   }
   step(dt){
     this.t+=dt;this.cooldown-=dt;this.rain=Math.max(0,this.rain-dt);this.arrival+=dt;
-    if(this.t%B.day<dt)dawn(this)
+    // The last instant belongs to the ending, before the next day's heating bill.
+    if(this.mode==='story'&&this.t>=B.day*(B.seasonDays*3+B.longWinter)){
+      tickStory(this)
+      return
+    }
+    if(this.t%B.day<dt){
+      dawn(this)
+      if(this.mode==='sandbox')sandboxStory(this)
+    }
     if(this.t%B.animalEvery<dt)livestock(this)
     if(this.t%B.feelEvery<dt)feel(this)
     if(this.t%B.wishInterval<dt)ask(this);

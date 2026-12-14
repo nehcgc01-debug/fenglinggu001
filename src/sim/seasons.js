@@ -75,9 +75,9 @@ export function feel(s){
     const ties=Object.values(p.bonds).reduce((a,b)=>a+b,0)
     const unmet=p.wishes.filter(w=>w.t<s.t-B.wishWait).length
     const answered=p.wishAfter>s.t
-    const comfort=p.cold?-B.chill:12
-    const value=p.food*.42+p.energy*.28+Math.min(ties/8,18)+comfort+(answered?10:0)-unmet*7
-    p.mood=clamp(p.mood*.7+value*.3,0,100)
+    const m=B.moodWeights,comfort=p.cold?-B.chill:m.warm
+    const value=p.food*m.satiation+p.energy*m.energy+Math.min(ties/m.bonds,m.bondCap)+comfort+(answered?m.answered:0)-unmet*m.unmet
+    p.mood=clamp(p.mood*m.old+value*m.new,0,100)
     p.distress=p.food<5||p.mood<B.lowMood?(p.distress??0)+B.feelEvery:0
     if(s.mode==='sandbox'&&s.settings.survival&&p.distress>=B.patience&&s.people.length>B.minPeople){
       s.people.splice(s.people.indexOf(p),1)

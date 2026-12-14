@@ -1,3 +1,11 @@
+import { rng } from './sim/rng.js'
+import { cast } from './content/characters.js'
+import { impression } from './content/lines.js'
+import { village } from './content/endings.js'
+import { script } from './content/storylets.js'
+import { fog } from './story/query.js'
+import { summary,book } from './ui/panels.js'
+import { clearSpeech,configure,controls,diary,fillForm,moveSpeech,say } from './ui/narration.js'
 import { dialogue } from './ui/dialogue.js'
 import { showMenu } from './ui/menu.js'
 import { B } from './content/balance.js'
@@ -37,9 +45,12 @@ let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
 let atMenu=true
 function loadGame(data,seed=571,mode='sandbox'){
-  previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
+  clearSpeech();previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
   sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
   sim.redraw=cells=>ground.refresh(cells);
+  sim.onChoose=p=>{
+    if(showThoughts&&p.job==='chat'&&Math.abs(p.x-cx)<vw*.42&&Math.abs(p.y-cy)<vh*.37)say(sim,p)
+  }
   sim.changed=()=>ground.map();
   cx=cy=0;z=1;selected=null;follow=false;
   resize();$('#detail').hidden=true;
@@ -72,6 +83,7 @@ function render(){
     if(innerWidth<=600)cy-=vh*.155;
     limitCamera();
   }
+  moveSpeech(sim,cx,cy,vw,vh)
   visible=drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
 }
 const keys=new Set(),pointers=new Map();
@@ -97,6 +109,7 @@ function setTool(n){
 }
 function options(){
   const el=$('#options'),items=tools[tool][2];
+  el.dataset.unlocked=sim.earned
   el.hidden=items.length<2&&!paintable();
   let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+(sim.mode==='story'&&sim.earned<B.unlock[k]?' · 待解锁':price(sim,k)?' · '+price(sim,k):'')+'</button>').join(''):'';
   if(paintable()){
@@ -108,7 +121,12 @@ function options(){
 let priorLog='';
 function updateHUD(){
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
-  $('#time').textContent=season(sim)+' · 第 '+day(sim.t)+' 天  '+clockText(sim.t);
+  if(tool&&sim.mode==='story'&&Number($('#options').dataset.unlocked)!==sim.earned)options()
+  $('#time').textContent=sim.result?'长冬过后':season(sim)+' · 第 '+day(sim.t)+' 天  '+clockText(sim.t);
+  const journal=$('#journal')
+  journal.hidden=sim.mode!=='story'
+  const title=sim.result?.title??('风的记忆　'+sim.fragments.length+' / 20')
+  if(!journal.hidden&&journal.textContent!==title)journal.innerHTML=icon('bell')+title
   const weather=sim.rain>0?'cloud':sim.t%480>390||sim.t%480<116?'moon':'sun';
   if($('#weather').getAttribute('src')!==src(weather))$('#weather').src=src(weather);
   const amounts=[sim.people.length,sim.store.food,sim.store.wood,sim.store.stone,sim.faith];
@@ -124,18 +142,23 @@ function init(){
   $('#home').innerHTML=svg('home');$('#audio').innerHTML=svg(sound?'sound':'mute');$('#settings').innerHTML=svg('gear');
   $('#tools').innerHTML=tools.map(([name,id],i)=>'<button title="'+name+' ('+(i+1)+')"><kbd>'+(i+1)+'</kbd>'+icon(id)+'<span>'+name+'</span></button>').join('');
   $('#resources').innerHTML=resources.map(([id,name])=>'<span title="'+name+'">'+icon(id)+'<b></b></span>').join('');
+  loadGame(null)
+  setTool(0);setSpeed(1);updateHUD();render()
+  openMenu()
+}
+function openMenu(){
+  atMenu=true
   let data;
   try{data=JSON.parse(localStorage.getItem(saveKey));}catch{}
-  loadGame(null)
   const resume=[1,2].includes(data?.version)
   showMenu(panel,icon,resume,mode=>{
     atMenu=false
     if(mode==='continue')loadGame(data)
-    else if(mode==='story')loadGame(null,571,'story')
+    else if(mode==='story'||sim.t!==B.start||sim.mode!==mode||sim.commands.history.length)loadGame(null,571,mode)
     setTool(0);setSpeed(1);updateHUD();render()
+    if(mode==='continue'&&data.version===1)save()
     if(sim.scenes.length)playScene()
   })
-  setTool(0);setSpeed(1);updateHUD();render();
 }
 const panel=$('#panel'),detail=$('#detail');
 const heading=(id,title)=>'<h2>'+icon(id)+title+'<button class="close" data-action="close" aria-label="关闭">'+svg('close')+'</button></h2>';
@@ -149,7 +172,9 @@ function inspect(p){
   const person=p.k==='person',animal=isAnimal(p.k);
   detail.innerHTML=heading(person?portraits(p):pictures[p.k],person?p.name:labels[p.k])+
     '<div id="stats"></div>'+(person?'<h3>优先任务</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
+    (person?'<p id="diary"></p>':'')+
     (animal||person?'<div class="rule"></div>'+row(btn('跟随视角','follow')):'')+(person?'<section id="thinking"></section>':'');
+  if(person)diary(sim,p,$('#diary'))
   updateHUD();
 }
 function updateDetail(){
@@ -159,7 +184,13 @@ function updateDetail(){
     '<p>'+p.traits.join(' · ')+(p.cold?' · 有些冷':'')+(p.wheat?' · 背着麦子':'')+'</p>'+p.wishes.map(w=>'<p>祈愿 · '+w.text+'</p>').join('')+
     '<div class="inset"><strong>'+task(p)+'</strong><p>'+(p.job?p.reason:'看看周围有什么需要帮忙的。')+'</p></div>';
     const info=$('#thinking')
-    info.innerHTML=inspector(sim,p)+'<h3>最近的记忆</h3>'+p.memory.slice(0,5).map(m=>'<p>'+m.text+'</p>').join('')
+    const lastDecision=sim.choices.get(p.id)
+    if(lastDecision&&info.lastDecision===lastDecision&&info.lastMemory===p.memory[0]&&p.job)return
+    info.lastDecision=lastDecision
+    info.lastMemory=p.memory[0]
+    const ties=Object.entries(p.bonds).sort((a,b)=>b[1]-a[1]).slice(0,4)
+    const bio=p.story?cast.find(c=>c.name===p.name)?.bio:''
+    info.innerHTML=(bio?'<p>'+bio+'</p>':'')+inspector(sim,p)+'<h3>相处</h3><p>'+ties.map(([name,n])=>name+' '+n).join(' · ')+'</p>'+'<h3>最近的记忆</h3>'+p.memory.slice(0,5).map(m=>'<p>'+m.text+'</p>').join('')
   }else{
     const desc={
       wheat:'成熟后村民可以收割，每次收获 4 份食物。',bush:'果实成熟后可采集 2 份食物。',
@@ -180,14 +211,30 @@ function showPanel(screen){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
+      '<h3>文字与声音</h3>'+row(btn('日记与闲聊接口','narrative'),btn('回到主菜单','menu'))+
       '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
       row(btn('手动存档','save'),btn('读取存档','restore'),btn('新世界','new'))+
       '<div class="rule"></div>'+row(btn('玩法说明','help'),btn('继续游戏','close',true));
+  }
+  if(screen==='narrative'){
+    html=heading('book','叙事设置')+controls+row(btn('返回','settings'),btn('保存设置','configure',true))
+  }
+  if(screen==='journal'){
+    const result=sim.result
+    const upcoming=sim.people.flatMap(p=>p.wishes.map(w=>({who:p.name,text:w.text})))
+    const bridge=sim.bridgeBy?'西河桥已经修好。':'西河桥断了。可请阿木优先建造，备足 16 木材和 6 石料，或用木桥画笔修复。'
+    html=heading('bell',result?.title??'风的记忆')+(result?
+      summary(result)+book([village[result.title],...result.epilogues])+row(btn('回到主菜单','menu'),btn('看看山谷','close',true)):
+      '<p>'+bridge+'</p><p>第 13 天长冬会来，持续六日。请留足粮食和柴火，替大家备好屋檐，也留出围炉相伴的夜晚。</p>'+
+      '<h3>还在等待的愿望</h3>'+book(upcoming))+
+      '<h3>已找回 · '+sim.fragments.length+' / 20</h3>'+book(sim.fragments.map(f=>script[f.scene]))
   }
   if(screen==='help'){
     html=heading('book','玩法说明')+
       '<h3>观察村民</h3><p>用观察工具点村民，查看他当前的打算、饱腹度和体力。点左上角的风铃谷，可以为全村设定优先任务。</p>'+
       '<h3>改变世界</h3><p>选择底部工具，点击或拖动绘制。河水会阻断道路，用地形里的木桥连接两岸。清除可移走物件、动物和建筑，保留村民。</p>'+
+      '<h3>听见心愿</h3><p>头顶的气泡藏着心愿。无论谁来回应，你都会得到信仰。工具旁的数字是需要的信仰点数。点风铃能翻看已找回的记忆。</p>'+
+      '<h3>冬日准备</h3><p>村民会将木料和石块做成粮箱，入冬后每日开仓。冬天麦苗和浆果停止生长，羊毛能帮木屋省柴。生存压力会增加饥饿和冬日霜损。</p>'+
       '<h3>村庄成长</h3><p>村民会根据自身需求、资源储量和路程选择工作，急需吃饭或休息时会先照顾自己。每间房需要 18 木材和 8 石料，可容纳 3 人。空床和充足食物会吸引新居民。</p>'+
       '<h3>视角与快捷键</h3><p>拖动空地平移，滚轮或双指缩放。右键拖动或 WASD 随时移动视野。1–9 切换工具，空格暂停，H 回到村庄，Esc 退出当前工具。Z 或 Ctrl + Z 撤销最近一次改造。</p>'+
       row(btn('返回','settings'),btn('开始观察','close',true));
@@ -208,6 +255,7 @@ function showPanel(screen){
     html=heading('grass',screen==='new'?'生成新世界':'读取存档')+'<p>这会替换当前的自动进度。手动存档仍会保留。</p><div class="rule"></div>'+row(btn('取消','settings'),btn('确认','confirm-'+screen,true));
   }
   panel.innerHTML=html;
+  if(screen==='narrative')fillForm()
   if(!panel.open){keys.clear();panel.showModal();}
   panel.scrollTop=0;
 }
@@ -234,18 +282,23 @@ function handleAction(e){
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
   if(action==='close'){if(panel.open)panel.close();else inspect(null);}
+  else if(action==='menu'){
+    if(save()){panel.close();inspect(null);setTool(0);openMenu()}
+    else toast('进度未能保存')
+  }
+  else if(action==='configure'){const msg=configure();panel.close();toast(msg)}
   else if(action==='free'||action==='survival'){
     act({type:'setting',key:action,value:!sim.settings[action]});options();showPanel('settings')
   }
   else if(action==='follow'){follow=!follow;b.classList.toggle('active',follow);b.textContent=follow?'停止跟随':'跟随视角';}
   else if(action==='sound'){toggleSound();showPanel('settings');}
-  else if(action==='thoughts'){showThoughts=!showThoughts;showPanel('settings');}
+  else if(action==='thoughts'){clearSpeech();showThoughts=!showThoughts;showPanel('settings');}
   else if(action==='feed'){showFeed=!showFeed;updateHUD();showPanel('settings');}
   else if(action==='save'){
     const ok=save(true);panel.close();toast(ok?'手动存档已保存':'浏览器存储空间不足或不可用');
   }else if(action.startsWith('confirm-')){
     const data=action==='confirm-restore'?readManual():null;
-    panel.close();loadGame(data,1+floor(Math.random()*999999),sim.mode);setTool(0);setSpeed(1);updateHUD();save();
+    panel.close();loadGame(data,1+floor(rng(sim.seed+1)()*999999),sim.mode);setTool(0);setSpeed(1);updateHUD();save();
     toast(data?'已读取手动存档':'新的风铃谷已生成');
   }else if(action.startsWith('see-')){
     const p=sim.people.find(a=>a.id===+action.slice(4));
@@ -280,9 +333,11 @@ function chime(hz,amp,length){
 function music(){
   if(sound&&audioCtx.currentTime>=nextNote){
     const tune=[659,587,493,440,392,440,493,587,659,784,880,784,659,587,493,392];
-    chime(tune[note],.046,1.5);if(note%4===0)chime([196,220,165,147][note/4],.06,3);
+    const tone=impression(sim.axes)
+    const octave=tone==='guard'?.5:tone==='release'?2:1
+    chime(tune[note]*octave,tone==='release'?.023:.046,1.5);if(note%4===0)chime([196,220,165,147][note/4],.06,3);
     for(let voice=0;voice<sim.fragments.length;voice++){
-      if(note%8===voice%8)chime(tune[(note+voice+3)%tune.length]*2,.015,2.4)
+      if(note%8===voice%8)chime(tune[(note+voice+3)%tune.length]*(voice<16?2:1)*octave,.015,2.4)
     }
     nextNote=audioCtx.currentTime+([.62,.62,.6,1.7][note%4]);note=(note+1)%tune.length;
   }
@@ -297,6 +352,7 @@ panel.addEventListener('click',e=>{
   handleAction(e);
 });
 detail.addEventListener('click',handleAction);
+$('#journal').onclick=()=>showPanel('journal')
 $('#settings').onclick=()=>showPanel('settings');
 $('#history').onclick=()=>showPanel('history');
 $('#resources').onclick=$('#village').onclick=()=>showPanel('village');
@@ -323,6 +379,7 @@ function worldPoint(e){
 }
 function hit(pt){
   const candidates=visible.filter(o=>{
+    if(fog(sim,cell(o.x,o.y)))return false
     const img=Art[spriteOf(o)],w=img.width/2+(o.k==='person'?3:0);
     return Math.abs(pt.x-o.x)<=w&&pt.y>=o.y-img.height&&pt.y<o.y+4;
   }).reverse();
@@ -435,11 +492,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 let last=performance.now(),hudTime=0,saveTime=0;
 function playScene(){
   keys.clear()
+  if(sim.scenes[0]?.memory)chime(880*Math.pow(2,Math.tanh((sim.axes.release-sim.axes.guard)/7)),.025,2.2)
   if(sim.scenes.length)dialogue(panel,sim.scenes[0],()=>{
     sim.commands.execute({type:'read'})
     playScene()
   })
-  else if(sim.result){setSpeed(0);toast(sim.result.held?'长冬过去了，炊烟还在。':'长冬里，风又围住了山谷。')}
+  else if(sim.result){setSpeed(0);save();showPanel('journal')}
 }
 function frame(now){
   const dt=clamp((now-last)/1000,0,.1);last=now;
