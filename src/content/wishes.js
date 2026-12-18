@@ -20,6 +20,9 @@ export const personal=[
   ['南风',7,'南·火','gather','fire1','想在火边念一封信'],
   ['阿木',8,'木·檐','repair','wood','想为归人留一处好屋檐'],
   ['白露',9,'露·粮','pack','apple','想为长冬藏一箱新粮'],
+  ['阿木',5,'木·河','visit','water','想在傍晚和小禾看看桥背的字'],
+  ['白露',11,'露·河','visit','water','想陪月白去河边试试手套'],
+  ['月白',11,'月·河','visit','water','想和白露去看看河里的星星'],
   ['月白',10,'月·夜','gather','fire1','想在篝火边听一曲旧歌']
 ].map(([who,day,id,kind,icon,text])=>({who,day,id,kind,icon,text,draft:true}))
 export const divineAnswers={rain:'tend',camp:'gather',home:'repair',mill:'grind'}

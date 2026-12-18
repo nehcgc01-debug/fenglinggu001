@@ -54,12 +54,13 @@ export function tickStory(s){
   if(s.t>=B.day*(B.seasonDays*3+B.longWinter)){finishStory(s);return}
   if(s.t===3*B.seasonDays*B.day)s.scenes.push(script.snow)
   if(s.t%B.day===0)askPersonal(s)
+  if(s.firstAction==null)return
   const q=query(s)
   for(const item of storylets)trigger(s,item,q)
 }
 export function schedule(s,p,offer){
   const hour=s.t%B.day/20
-  if(p.name==='小禾'&&hour>=B.ai.visitStart&&hour<B.ai.visitEnd&&p.story.lastVisit!==day(s.t)){
+  if(p.name==='小禾'&&p.priority!=='visit'&&hour>=B.ai.visitStart&&hour<B.ai.visitEnd&&p.story.lastVisit!==day(s.t)){
     offer('visit',bank,B.ai.visit,0,'她总在这个时候去河边……','',B.ai.visitTime,'',B.duskBonus)
   }
   if(['visit','pack','repair','gather','tend','grind'].includes(p.priority)){
@@ -68,7 +69,7 @@ export function schedule(s,p,offer){
       tend:s.list('wheat').find(o=>o.growth<1),grind:s.list('mill')[0]}[task]
     const active=p.wishes.some(w=>w.kind===task||task==='tend'&&w.kind==='rain')
     if(task==='visit'&&hour>=B.ai.visitStart&&hour<B.ai.visitEnd&&p.story?.lastVisit!==day(s.t)){
-      offer(task,target,0,0,'想在河边见一见朋友。','',B.ai.visitTime,'',B.taskBonus)
+      offer(task,target,0,0,'想在河边见一见朋友。','',B.meetTime,'',B.taskBonus)
     }else if(active&&task!=='visit'){
       const reap=task==='grind'&&!p.wheat
       const at=reap?s.list('wheat').find(o=>o.growth>=B.ready):target
