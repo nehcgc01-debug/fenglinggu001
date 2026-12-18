@@ -35,6 +35,9 @@ lines.push('','跟随意图完成 '+done+'/'+total+' ('+pct(done/total)+')，比
 const pairs=storylets.filter(o=>!o.short&&o.requires.includes('together'))
 const gains=pairs.map(({id})=>freq(assist,id)-freq(groups[7],id))
 lines.push('','风语提升（百分点） '+pairs.map(({id},i)=>id+' '+Math.round(gains[i]*100)).join('、'))
+const snippets=Array.from({length:12},(_,i)=>i)
+lines.push('','|小片段|'+strategies.join('|')+'|',row(Array(groups.length+1).fill('---')))
+for(const i of snippets)lines.push(row([i+1,...groups.map(g=>pct(ratio(g,r=>r.moments.includes(i))))]))
 const md=lines.join('\n')+'\n'
 console.log(md)
 if(runs>=50){
@@ -49,5 +52,6 @@ if(runs>=50){
   assert.ok(echo(parts[0])>=.5&&echo(parts[1])<=.05)
   assert.ok(done/total>=.8&&extra>=6)
   assert.ok(gains.every(g=>g>=.3))
+  for(const i of snippets)assert.ok(all.some(r=>r.moments.includes(i)),'moment '+i)
   writeFileSync('docs/endings-report.md',md)
 }

@@ -288,3 +288,16 @@ body:has(.start) #hud{visibility:hidden}
 .story #tools button{width:clamp(42px,11vw,73px)}
 #journal img{transform-origin:50% 5%;transition:transform .8s}
 @media(max-width:600px){#options select{padding:4px;font-size:12px}.story #tools button{width:11.7vw}}
+#roster{position:absolute;top:calc(var(--gap) + 86px);left:calc(var(--gap) + 162px);font-size:13px;padding:4px 8px;gap:5px}
+#roster img{height:25px}
+body.paint #roster,body:has(#detail:not([hidden])) #roster{display:none}
+.leadRow{width:100%;text-align:left;justify-content:start;gap:12px;padding:10px 0;border-top:1px dashed #b08a53;white-space:normal}
+.leadRow img{width:62px;border:2px solid #32201c;border-radius:8px}
+.leadRow>span{flex:1;min-width:0}
+.leadRow b{color:#ffd882}
+#panel .leadRow p{font-size:13px;line-height:1.5;margin:4px 0}
+.ties{display:grid;grid-template-columns:repeat(2,1fr);font-size:13px;color:#f0d7b0}
+.ties em{color:#ff8d85;font-style:normal}
+@media(max-width:900px){#roster{top:140px}}
+@media(max-width:600px){#roster{top:124px;left:162px;padding:2px 7px}.leadRow img{width:44px}.ties{font-size:11px}}
+@media(max-height:570px){#roster{display:none}}

@@ -1,3 +1,4 @@
+import { roster } from './ui/roster.js'
 import { drawDay } from './ui/day.js'
 import { feedback } from './sim/support.js'
 import { rng } from './sim/rng.js'
@@ -54,6 +55,7 @@ function loadGame(data,seed=571,mode='sandbox'){
   document.body.classList.toggle('story',sim.mode==='story')
   recipient=sim.people.find(p=>p.name==='阿木')?.id??sim.people[0]?.id
   friend=sim.people[0]?.id;place='河边';taskChoice='build'
+  $('#roster').hidden=sim.mode!=='story'
   makeTools()
   sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
   sim.redraw=cells=>ground.refresh(cells);
@@ -236,9 +238,11 @@ function updateDetail(){
 }
 function showPanel(screen){
   let html='';
+  if(screen==='roster')html=heading('people','山谷里的五个人')+roster(sim)
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
+      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('角色名册','roster')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
       '<h3>文字与声音</h3>'+row(btn('日记与闲聊接口','narrative'),btn('回到主菜单','menu'))+
       '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
@@ -322,6 +326,9 @@ function handleAction(e){
     else toast('进度未能保存')
   }
   else if(action==='configure'){const msg=configure();panel.close();toast(msg)}
+  else if(action==='names'){
+    act({type:'setting',key:'names',value:sim.settings.names===false});showPanel('settings')
+  }
   else if(action==='free'||action==='survival'){
     act({type:'setting',key:action,value:!sim.settings[action]});options();showPanel('settings')
   }
@@ -404,6 +411,7 @@ $('#daily').onclick=e=>{
   if(button.dataset.find)locate(button.dataset.find)
   else $('#daily').classList.toggle('fold')
 }
+$('#roster').onclick=()=>showPanel('roster')
 $('#journal').onclick=()=>showPanel('journal')
 $('#settings').onclick=()=>showPanel('settings');
 $('#history').onclick=()=>showPanel('history');

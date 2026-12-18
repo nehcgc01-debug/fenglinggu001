@@ -96,7 +96,7 @@ export function choose(s,p){
   s.decisions++
   for(const o of options){
     if(o.blocked)continue
-    const path=o.b===p?[]:route(s,p,o.b,true,B.maxPath)
+    const path=o.b===p?[]:route(s,p,o.b,o.job!=='outing',B.maxPath)
     if(!path){o.blocked=far;continue}
     if(o.job==='walk'){s.wander(p,62);p.wait+=B.walkTime}
     else{

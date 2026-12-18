@@ -1,3 +1,4 @@
+import { moments } from '../content/moments.js'
 import { fog } from '../story/query.js'
 import { winter,seasonIndex } from '../sim/seasons.js'
 import { B } from '../content/balance.js'
@@ -9,7 +10,7 @@ import { glow,landmarks,wind } from './fx.js'
 export function spriteOf(o){
   if(o.k==='person'){
     const frame=o.move?1+floor(o.move/3.5)%2:0;
-    return 'person'+o.v+frame+(o.back?1:0);
+    return (o.story?'lead'+o.name:'person'+o.v)+frame+(o.back?1:0);
   }
   if(o.k==='wheat')return 'wheat'+Math.min(3,floor(o.growth*3.55));
   if(o.k==='bush'&&o.growth<.85)return 'bush1';
@@ -102,7 +103,7 @@ function drawObject(o,t){
   }
 }
 function thought(p,t){
-  const x=round(p.x),y=round(p.y-43+Math.sin(t*3+p.id));
+  const x=round(p.x),y=round(p.y-(p.story?63:43)+Math.sin(t*3+p.id));
   box(x-8,y,17,15,'#452e29');box(x-10,y+2,21,11,'#452e29');box(x-1,y+15,5,2,'#452e29');box(x,y+17,2,2,'#452e29');
   box(x-7,y+1,15,13,'#fffbdc');box(x-9,y+3,19,9,'#fffbdc');box(x,y+14,3,2,'#fffbdc');
   drawImg(p.wishes[0]?.icon??p.idea,x,y+13,12,11);
@@ -185,6 +186,26 @@ function ring(x,y,w,h,col){
     }
   }
   wind(c,sim,l,u,vw,vh,t)
+  if(sim.mode==='story'){
+    const last=sim.moments.at(-1),scene=last&&sim.t-last.t<B.exchange?moments[last.id]:null
+    for(const p of sim.people){
+      if(!p.story)continue
+      const x=round(p.x),y=round(p.y)
+      c.save();c.textAlign='center';c.font='bold 10px sans-serif'
+      if(sim.settings.names!==false){
+        box(x-13,y-45,27,12,'#2e2123d9')
+        c.fillStyle=p===selected?'#ffdc69':'#fff1cc';c.fillText(p.name,x,y-35)
+      }
+      const i=scene?.pair.indexOf(p.name)??-1
+      if(i>=0){
+        const text=scene.lines[i],w=Math.ceil(c.measureText(text).width)+12
+        const bx=clamp(x+(i?1:-1)*(w/2-6),l+w/2+2,l+vw-w/2-2),by=y-70-i*19
+        box(bx-w/2,by,w,18,'#4d2c2b');box(bx-w/2+1,by+1,w-2,16,'#fff6dc')
+        c.fillStyle='#502f22';c.fillText(text,bx,by+12)
+      }
+      c.restore()
+    }
+  }
   if(showThoughts)for(const p of sim.people)if((p.wishes.length||p.thought>0)&&p!==selected)thought(p,t);
   if(selected){
     const img=Art[spriteOf(selected)];

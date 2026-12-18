@@ -120,6 +120,8 @@ export class Commands{
         mark(s,tx,{who:p.name,task:cmd.value})
       }
       s.event('people',(k==='goal'?'全村':p.name)+'的安排 · '+labels[cmd.value],s.t,tx)
+    }else if(k==='setting'&&s.mode==='story'&&cmd.key==='names'){
+      tx.set(s.settings,cmd.key,!!cmd.value)
     }else if(k==='setting'&&s.mode==='sandbox'&&['free','survival'].includes(cmd.key)){
       tx.set(s.settings,cmd.key,!!cmd.value)
     }else if(k==='rain'||k==='sun'){

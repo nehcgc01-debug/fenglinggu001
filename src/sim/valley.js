@@ -18,7 +18,7 @@ export class Valley {
     this.seed=seed;this.next=1;this.t=B.start;this.rain=0;this.people=[];this.objects=[];this.animals=[];this.log=[];
     this.store={food:35,wood:24,stone:12};this.goal='all';this.cooldown=0;this.arrival=0;
     this.ground=Array(W*H).fill('grass');this.edits={};
-    this.days=[];this.weather=null;this.firstAction=null;this.assists=[];this.sites=[];this.builds=[];this.dry=false;this.lastWater=this.t
+    this.outing=null;this.moments=[];this.days=[];this.weather=null;this.firstAction=null;this.assists=[];this.sites=[];this.builds=[];this.dry=false;this.lastWater=this.t
     this.fragments=[];this.fired={};this.scenes=[];this.bridgeBy=null;this.result=null
     this.mode=mode;this.settings={free:false,survival:false};
     this.interventions=[];this.fulfilled=[];this.axes={guard:0,release:0};
@@ -181,7 +181,7 @@ export class Valley {
   replan(tx){
     this.index();
     for(const a of [...this.people,...this.animals]){
-      if(this.block[cell(a.x,a.y)]){
+      if(this.block[cell(a.x,a.y)]&&!(this.mode==='story'&&a.k==='person')){
         let min=Infinity,best=-1;
         for(let i=0;i<W*H;i++)if(!this.block[i]){
           let d=(X(i)-a.x)**2+(Y(i)-a.y)**2;
@@ -274,7 +274,7 @@ export class Valley {
       }
       if(a.path.length){
         const i=a.path[0],dx=X(i)-a.x,dy=Y(i)-a.y,d=Math.hypot(dx,dy);
-        const step=dt*(human?(a.energy<10||a.food<15?9:B.speed):a.k==='rabbit'?22:9)*(this.ground[i]==='road'?B.road:1);
+        const step=dt*(human?(a.energy<10||a.food<15?9:a.story&&a.name==='月白'?B.elderSpeed:B.speed):a.k==='rabbit'?22:9)*(this.ground[i]==='road'?B.road:1);
         a.move+=step;if(dx)a.face=dx<0?-1:1;a.back=dy<-1;
         if(d<=step){a.x=X(i);a.y=Y(i);a.path.shift();}
         else{a.x+=dx*step/d;a.y+=dy*step/d;}

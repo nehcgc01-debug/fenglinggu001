@@ -1,3 +1,4 @@
+import { leads } from './leads.js'
 /* Windvale · Original pixel sprites, drawn on a one-pixel grid. */
 export const Art = (() => {
   const art = {};
@@ -290,7 +291,10 @@ export const Art = (() => {
         for(const x of [7,12])box(x,10+y,1,3,edge);
         dot(5,12+y,'#f28c64');dot(14,12+y,'#f28c64');
       }else{box(4,7+y,12,6,h);box(6,11+y,8,4,h);box(5,9+y,3,2,v);}
-      if(i===0||i===4){
+      if(i===4){
+        rect(3,y,14,6,'#4d7556');box(5,y+1,10,2,'#9db963');box(4,y+3,12,2,'#88432a')
+        rect(1,5+y,18,3,'#647e37');box(3,6+y,13,1,'#b5c45f');dot(14,2+y,'#fff4ab',2)
+      }else if(i===0){
         rect(4,y,12,6,cut);box(6,y+1,8,2,'#ffdb61');box(5,y+3,10,2,'#c54924');
         rect(0,5+y,20,3,cut);box(2,6+y,14,1,'#ffdc71');
       }else if(i===1||i===6){dot(14,4+y,'#ec4447',4);dot(15,5+y,'#ffd851',2);}
@@ -445,5 +449,6 @@ export const Art = (() => {
     box(0,0,32,32,'#abbfbb')
     for(let n=0;n<40;n++)box(num(0,30),num(0,31),num(2,15),num(1,3),pick(['#c2d1c7','#b7c9c5','#a1babc']))
   })
+  leads({sprite,rect,box,dot,line,oval})
   return art;
 })();

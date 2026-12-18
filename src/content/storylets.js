@@ -13,7 +13,9 @@ function memory(id,who,conditions,variants,short=false){
   const requires=[...new Set(conditions.map(c=>c[0]))]
   const when=q=>conditions.every(([key,...args])=>q[key](...args))
   storylets.push({id,who,once:true,conditions,requires,when,short,variants:variants.map(([scene,text,test,extra])=>{
-    script[scene]={who,text,draft:true}
+    const expression=['hand','seed','lamps','read','mitten','chorus','bell','thaw'].includes(scene)?'happy':
+      ['given','drop','track','silent','nail','knot','rest'].includes(scene)?'low':'calm'
+    script[scene]={who,text,draft:true,expression}
     return {if:test??(()=>true),scene,...extra}
   })})
 }

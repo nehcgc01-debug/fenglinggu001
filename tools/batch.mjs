@@ -29,7 +29,7 @@ if(!isMainThread){
     const {title,found,held,powers,villagers}=s.result
     const E=s.axes.guard+s.axes.release,r=s.axes.release/Math.max(1,E)
     const intents=s.days.flatMap(d=>d.items)
-    rows.push({intents:intents.length,done:intents.filter(o=>o.done).length,label,seed,scale,title,found,held,powers,villagers,E,r,minutes:(s.t-B.start)/60,
+    rows.push({moments:s.moments.map(o=>o.id),intents:intents.length,done:intents.filter(o=>o.done).length,label,seed,scale,title,found,held,powers,villagers,E,r,minutes:(s.t-B.start)/60,
       ids:s.fragments.map(f=>f.id),first:s.fragments[0]?.t,action:s.firstAction,bridge:s.bridgeBy,keys:s.result.keys,bonds:s.result.bonds})
   }
   parentPort.postMessage(rows)

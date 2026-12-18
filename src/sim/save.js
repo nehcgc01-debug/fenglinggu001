@@ -19,7 +19,7 @@ export function restore(s,data){
   s.random.restore(record?.rngState??(s.seed+Math.floor(s.t)))
   for(const p of s.people)initPerson(s,p)
 }
-const keys='seed next t rain people objects animals log store goal cooldown arrival ground edits mode settings faith earned axes interventions fulfilled remainder decisions departures days weather firstAction assists sites builds dry lastWater fragments fired scenes bridgeBy result'.split(' ')
+const keys='seed next t rain people objects animals log store goal cooldown arrival ground edits mode settings faith earned axes interventions fulfilled remainder decisions departures moments outing days weather firstAction assists sites builds dry lastWater fragments fired scenes bridgeBy result'.split(' ')
 export function snapshot(s){
   const data={version:2,rngState:s.random.state()}
   for(const key of keys)data[key]=s[key]
