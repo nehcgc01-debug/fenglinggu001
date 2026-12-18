@@ -1,3 +1,4 @@
+import { offerSites } from './sites.js'
 import { schedule } from '../story/engine.js'
 import { target,winter } from './seasons.js'
 import { B } from '../content/balance.js'
@@ -15,7 +16,7 @@ export function scoreOptions(s,p){
   const goal=p.priority==='all'?s.goal:p.priority
   const night=s.t%B.day>A.nightStart||s.t%B.day<A.nightEnd
   const reserved=new Set(s.people.map(q=>q.target))
-  function offer(job,b,need,resource,reason,kind='',time=A.workTime,blocked='',story=0){
+  function offer(job,b,need,resource,reason,kind='',time=A.workTime,blocked='',story=0,worksite){
     const boost=p.story?.boost
     if(boost?.job===job&&boost.until>s.t){story+=boost.amount;reason=boost.reason??reason}
     const preference=kind===goal?B.priority:0
@@ -23,8 +24,9 @@ export function scoreOptions(s,p){
     const parts={need,resource,distance:b?-Math.round(dist(p,b)*B.distance):0,preference,
       trait:p.traits.reduce((v,k)=>v+(traits[k][job]??0),0),story,random:Math.floor(r()*B.jitter)}
     const score=Object.values(parts).reduce((a,b)=>a+b,0)
-    options.push({job,b,parts,score,reason,time,blocked:blocked||(!b?far:'')})
+    options.push({job,b,worksite,parts,score,reason,time,blocked:blocked||(!b?far:'')})
   }
+  if(s.sites.length)offerSites(s,p,offer)
   if(s.mode==='story')schedule(s,p,offer)
   const hungry=p.food<A.eatAt
   offer('eat',p,p.food<A.starve?A.eatUrgent:hungry?A.eat:0,0,'肚子饿了，吃点东西','',A.eatTime,!S.food?shortage:!hungry?'还不饿':'')
@@ -101,7 +103,7 @@ export function choose(s,p){
         else p.site=o.b
       }
     }
-    p.job=o.job;p.reason=o.reason
+    p.worksite=o.worksite??null;p.job=o.job;p.reason=o.reason
     s.choices.set(p.id,{options,winner:o})
     s.onChoose(p,o)
     if(!p.thought&&p.job!=='walk'&&s.random()<.7&&s.people.filter(q=>q.thought>0).length<2){

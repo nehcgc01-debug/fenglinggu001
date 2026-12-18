@@ -3,6 +3,8 @@ import { fog,westBridge } from '../story/query.js'
 import { crop,winter } from './seasons.js'
 import { B } from '../content/balance.js'
 import { W,H,X,Y,cell,isAnimal,labels,pictures,widthInTiles } from './grid.js'
+import { plan } from './sites.js'
+import { mark,respond,tasks } from './support.js'
 import { fulfill } from './wishes.js'
 
 const terrain=['grass','sand','road','water','bridge']
@@ -88,17 +90,29 @@ export class Commands{
     const fail=error=>({ok:false,error})
     if(s.mode==='story'&&s.earned<(B.unlock[k]??0))return fail('再收集一些信仰，就能使用这份力量')
     if(charged&&cost>s.faith)return fail('信仰还不够，先听听大家的心愿吧')
-    if(k==='priority'||k==='goal'){
-      if(!targets.includes(cmd.value))return fail('没有这项任务')
+    if(k==='blueprint'){
+      if(!plan(s,cmd,tx))return fail('这里放不下蓝图')
+      tx.cells.add(cmd.cell)
+    }else if(k==='allocate'){
+      const site=s.sites.find(o=>o.id===cmd.id)
+      if(!site)return fail('找不到工地')
+      tx.set(site,'assigned',true)
+      mark(s,tx,{site:site.id})
+    }else if(k==='priority'||k==='goal'){
+      if(!targets.includes(cmd.value)&&!(s.mode==='story'&&k==='priority'&&Object.values(tasks).includes(cmd.value)))return fail('没有这项任务')
       const p=s.people.find(q=>q.id===cmd.id)
       if(k==='priority'&&!p)return fail('村民已离开')
       if(k==='goal')tx.set(s,'goal',cmd.value)
-      else tx.set(p,'priority',cmd.value)
+      else {
+        tx.set(p,'priority',cmd.value)
+        mark(s,tx,{who:p.name,task:cmd.value})
+      }
       s.event('people',(k==='goal'?'全村':p.name)+'的安排 · '+labels[cmd.value],s.t,tx)
     }else if(k==='setting'&&s.mode==='sandbox'&&['free','survival'].includes(cmd.key)){
       tx.set(s.settings,cmd.key,!!cmd.value)
     }else if(k==='rain'||k==='sun'){
       tx.set(s,'rain',k==='rain'?B.rain:0)
+      if(k==='rain'){tx.set(s,'dry',false);tx.set(s,'lastWater',s.t)}
       s.event(pictures[k],s.rain?'开始下雨了':'天空放晴了',s.t,tx)
     }else if(place.includes(k)||terrain.includes(k)||k==='erase'||k==='grow'){
       const cells=new Set(cmd.cells??[cmd.cell])
@@ -141,12 +155,16 @@ export class Commands{
         }
       }
       if(!tx.cells.size)return fail('这里放不下，试试旁边吧')
-      if(span&&k==='bridge')tx.set(s,'bridgeBy','god')
+      if(span&&k==='bridge'){
+        tx.set(s,'bridgeBy','god')
+        for(const site of s.sites.filter(o=>o.west))tx.remove(s.sites,site)
+      }
       if(span&&k==='erase')tx.set(s,'bridgeBy',null)
       s.replan(tx);s.redraw(tx.cells)
     }else return fail('没有这项操作')
+    if(!s.firstAction&&k!=='setting')tx.set(s,'firstAction',s.t)
     if(charged){
-      tx.add(s,'faith',-cost);tx.add(s.axes,'guard',B.guard)
+      tx.add(s,'faith',-cost);respond(s,'god',tx)
       tx.push(s.interventions,{t:s.t,type:k,cell:tx.cells.values().next().value,cost})
     }
     if(charged&&divineAnswers[k])fulfill(s,divineAnswers[k],'god',tx)

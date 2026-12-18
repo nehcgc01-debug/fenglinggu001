@@ -17,6 +17,7 @@ export class Valley {
     this.seed=seed;this.next=1;this.t=B.start;this.rain=0;this.people=[];this.objects=[];this.animals=[];this.log=[];
     this.store={food:35,wood:24,stone:12};this.goal='all';this.cooldown=0;this.arrival=0;
     this.ground=Array(W*H).fill('grass');this.edits={};
+    this.firstAction=null;this.assists=[];this.sites=[];this.builds=[];this.dry=false;this.lastWater=this.t
     this.fragments=[];this.fired={};this.scenes=[];this.bridgeBy=null;this.result=null
     this.mode=mode;this.settings={free:false,survival:false};
     this.interventions=[];this.fulfilled=[];this.axes={guard:0,release:0};
@@ -174,7 +175,8 @@ export class Valley {
     }
     this.changed();
   }
-  valid(k,x,y,worker=null){
+  valid(k,x,y,worker=null,ignore=null){
+    if(this.sites.some(o=>o!==ignore&&Math.abs(o.x-x)<radius(k)+radius(o.kind)&&Math.abs(o.y-y)<radius(k)+radius(o.kind)))return false
     const size=widthInTiles(k),i=cell(x,y);
     if(Math.abs(x)>=MX-16*size||Math.abs(y)>=MY-16*size)return false;
     for(let j=-size;j<=0;j++)for(let t=-size;t<=size;t++){
@@ -230,6 +232,10 @@ export class Valley {
     }
     if(this.t%B.animalEvery<dt)livestock(this)
     if(this.t%B.feelEvery<dt)feel(this)
+    if(this.mode==='story'){
+      if(this.rain)this.lastWater=this.t
+      this.dry=!winter(this)&&this.t-this.lastWater>=B.drought
+    }
     if(this.t%B.wishInterval<dt)ask(this);
     for(const o of this.growing){
       if(o.growth>=1){this.growing.delete(o);continue;}

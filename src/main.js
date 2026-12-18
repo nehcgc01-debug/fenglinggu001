@@ -1,3 +1,4 @@
+import { feedback } from './sim/support.js'
 import { rng } from './sim/rng.js'
 import { cast } from './content/characters.js'
 import { impression } from './content/lines.js'
@@ -43,7 +44,7 @@ let sim,ground,particles=[],visible=[];
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
-let atMenu=true
+let atMenu=true,blueprint=false,explained=false
 function loadGame(data,seed=571,mode='sandbox'){
   clearSpeech();previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
   sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
@@ -97,9 +98,11 @@ function setSpeed(n){
   $('#pause').innerHTML=svg(n?'pause':'play');
   document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('chosen',+b.dataset.speed===n));
 }
-function paintable(){return ['grass','water','sand','road','bridge','erase','grow'].includes(mode);}
+function paintable(){return !blueprint&& ['grass','water','sand','road','bridge','erase','grow'].includes(mode);}
 function setTool(n){
-  tool=n;brush=1;mode=tools[n][2][0];
+  tool=n;brush=1;blueprint=false;
+  if(n===6&&!explained){toast(feedback.plan.text);explained=true}
+  mode=tools[n][2][0];
   document.body.classList.toggle('paint',!!n);
   canvas.classList.toggle('edit',!!n);
   $('#hint').hidden=true;
@@ -111,7 +114,8 @@ function options(){
   const el=$('#options'),items=tools[tool][2];
   el.dataset.unlocked=sim.earned
   el.hidden=items.length<2&&!paintable();
-  let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+(sim.mode==='story'&&sim.earned<B.unlock[k]?' · 待解锁':price(sim,k)?' · '+price(sim,k):'')+'</button>').join(''):'';
+  let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+(blueprint?'':sim.mode==='story'&&sim.earned<B.unlock[k]?' · 待解锁':price(sim,k)?' · '+price(sim,k):'')+'</button>').join(''):'';
+  if(tool===6)html='<button data-plan="no" class="'+(!blueprint?'active':'')+'">直接放置 · 神迹耗信仰</button><button data-plan="yes" class="'+(blueprint?'active':'')+'">放置蓝图 · 铺路免费</button>'+html
   if(paintable()){
     if(html)html+='<i class="sep"></i>';
     for(const size of [1,3,5])html+='<button class="brush '+(brush===size?'active':'')+'" data-size="'+size+'" title="'+size+' × '+size+'" aria-label="'+size+' 格画笔"><i style="width:'+(size*2+4)+'px;height:'+(size*2+4)+'px"></i></button>';
@@ -122,6 +126,7 @@ let priorLog='';
 function updateHUD(){
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
   if(tool&&sim.mode==='story'&&Number($('#options').dataset.unlocked)!==sim.earned)options()
+  $('#weather').title=sim.dry?'麦田干旱，盼着一场雨':''
   $('#time').textContent=sim.result?'长冬过后':season(sim)+' · 第 '+day(sim.t)+' 天  '+clockText(sim.t);
   const journal=$('#journal')
   journal.hidden=sim.mode!=='story'
@@ -164,7 +169,7 @@ const panel=$('#panel'),detail=$('#detail');
 const heading=(id,title)=>'<h2>'+icon(id)+title+'<button class="close" data-action="close" aria-label="关闭">'+svg('close')+'</button></h2>';
 const btn=(text,action,active=false)=>'<button class="btn '+(active?'active':'')+'" data-action="'+action+'">'+text+'</button>';
 const row=(...items)=>'<div class="row">'+items.join('')+'</div>';
-const priorities=v=>row(...['all','food','wood','stone','build'].map(k=>btn(labels[k],'goal-'+k,k===v)));
+const priorities=v=>row(...['all','food','wood','stone','build',...(sim.mode==='story'&&selected?['visit','pack','repair','gather','tend','grind']:[])].map(k=>btn(labels[k],'goal-'+k,k===v)));
 function inspect(p){
   selected=p;follow=false;detail.hidden=!p;
   if(!p){updateHUD();return;}
@@ -222,7 +227,7 @@ function showPanel(screen){
   if(screen==='journal'){
     const result=sim.result
     const upcoming=sim.people.flatMap(p=>p.wishes.map(w=>({who:p.name,text:w.text})))
-    const bridge=sim.bridgeBy?'西河桥已经修好。':'西河桥断了。可请阿木优先建造，备足 16 木材和 6 石料，或用木桥画笔修复。'
+    const bridge=sim.bridgeBy?'西河桥已经修好。':'西河桥断了。放下木桥蓝图，备好 16 木材和 6 石料，邀阿木优先建造。也可以直接放置木桥。'
     html=heading('bell',result?.title??'风的记忆')+(result?
       summary(result)+book([village[result.title],...result.epilogues])+row(btn('回到主菜单','menu'),btn('看看山谷','close',true)):
       '<p>'+bridge+'</p><p>第 13 天长冬会来，持续六日。请留足粮食和柴火，替大家备好屋檐，也留出围炉相伴的夜晚。</p>'+
@@ -247,6 +252,7 @@ function showPanel(screen){
       '<div class="inset">'+row(...resources.slice(1).map(([id,n],i)=>'<span>'+icon(id)+' '+n+' '+[sim.store.food,sim.store.wood,sim.store.stone,sim.faith][i]+'</span>'))+'</div>'+
       '<div class="inset">'+row(...[['flour','面粉',sim.store.flour],['egg','蛋',sim.store.eggs],['wool','羊毛',sim.store.wool],['apple','冬储',sim.store.reserve]].map(([id,n,v])=>'<span>'+icon(id)+' '+n+' '+v+'</span>'))+'<p>面粉和蛋为累计产量，已计入食物。冬储会在冬日开仓。</p></div>'+
       (sim.mode==='story'?'<h3>风的记忆 · '+sim.fragments.length+'</h3><p>累计信仰 '+sim.earned+'。达到 4 可催生、点篝火和立篱笆，8 可盖屋，12 可建磨坊。木桥与雨从醒来时就可使用。</p>':'')+
+      sim.sites.map(o=>row(btn('把材料留给'+labels[o.kind]+' · '+(o.wood+o.stone)+'/'+(o.need.wood+o.need.stone),'allocate-'+o.id,o.assigned))).join('')+
       '<h3>全村优先任务</h3>'+priorities(sim.goal)+'<p>单独安排过任务的居民会保留个人目标。</p>'+
       '<h3>居民名册</h3><div class="list">'+sim.people.map(p=>'<button data-action="see-'+p.id+'">'+icon(portraits(p))+p.name+'<span>'+task(p)+'　›</span></button>').join('')+'</div>';
   }
@@ -303,6 +309,8 @@ function handleAction(e){
   }else if(action.startsWith('see-')){
     const p=sim.people.find(a=>a.id===+action.slice(4));
     panel.close();setTool(0);cx=p.x;cy=p.y;limitCamera();inspect(p);
+  }else if(action.startsWith('allocate-')){
+    act({type:'allocate',id:+action.slice(9)});showPanel('village')
   }else if(action.startsWith('goal-')){
     const k=action.slice(5);
     if(panel.open){
@@ -366,7 +374,8 @@ $('#minus').onclick=()=>zoom(1/1.2);
 document.querySelectorAll('#tools button').forEach((b,i)=>b.onclick=()=>{setTool(i);chime(370+i*38,.05,.15);});
 $('#options').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.mode){
+  if(b.dataset.plan)blueprint=b.dataset.plan==='yes'
+  else if(b.dataset.mode){
     mode=b.dataset.mode;brush=1;
     if(mode==='rain'||mode==='sun'){
       if(act({type:mode}))toast(sim.rain?'开始降雨 · 作物加速生长':'已切换为晴天')
@@ -399,6 +408,10 @@ function hover(e){
 function paint(pt){
   if(!stroke||stroke.pan)return;
   const target=cell(pt.x,pt.y);
+  if(blueprint){
+    if(stroke.last==null)act({type:'blueprint',kind:mode,cell:target})
+    stroke.last=target;return
+  }
   if(stroke.last===target)return;
   const cells=[];
   const prev=stroke.last??target,steps=paintable()?Math.max(Math.abs(X(prev)-X(target)),Math.abs(Y(prev)-Y(target)))/16:0;

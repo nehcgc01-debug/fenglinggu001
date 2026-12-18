@@ -151,6 +151,17 @@ function ring(x,y,w,h,col){
     drawObject(o,t);c.globalAlpha=1;
   }
   landmarks(c,sim,Art,l,u,vw,vh,t)
+  for(const site of sim.sites){
+    const x=site.west?-208:site.x,y=site.y,w=site.west?126:widthInTiles(site.kind)?46:18
+    c.save();c.globalAlpha=.6;drawImg(pictures[site.kind],x,y)
+    c.strokeStyle='#e1ffff';c.setLineDash([3,2]);c.lineWidth=1
+    c.strokeRect(x-w/2,y-16,w,22);c.restore()
+    box(x-35,y-31,70,13,'#193a42df');c.fillStyle='#dcffff';c.font='9px sans-serif'
+    c.fillText('木'+site.wood+'/'+site.need.wood+' 石'+site.stone+'/'+site.need.stone,x-32,y-21)
+  }
+  if(sim.dry){
+    box(121,0,76,14,'#673e27be');c.fillStyle='#fff6c0';c.font='10px sans-serif';c.fillText('麦田盼雨',138,11)
+  }
   if(winter(sim)){
     box(l,u,vw,vh,'#e2f6ff52')
     for(let n=0;n<100;n++){

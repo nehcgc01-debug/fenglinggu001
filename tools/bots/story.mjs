@@ -15,7 +15,10 @@ export function runStory(seed,strategy,scale=1,observe){
       if(s.t===B.start){
         const v=visible(s)
         if(strategy==='god')act({type:'bridge',cell:v.bridge})
-        else act({type:'priority',id:v.people.find(p=>p.name===(strategy==='wood'?'阿木':'栗子')).id,value:'build'})
+        else {
+          act({type:'blueprint',kind:'bridge',cell:v.bridge})
+          act({type:'priority',id:v.people.find(p=>p.name===(strategy==='wood'?'阿木':'栗子')).id,value:'build'})
+        }
       }
     }else bot(visible(s),act)
     observe?.(s)

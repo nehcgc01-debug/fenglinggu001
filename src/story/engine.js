@@ -62,26 +62,26 @@ export function schedule(s,p,offer){
   if(p.name==='小禾'&&hour>=B.ai.visitStart&&hour<B.ai.visitEnd&&p.story.lastVisit!==day(s.t)){
     offer('visit',bank,B.ai.visit,0,'她总在这个时候去河边……','',B.ai.visitTime,'',B.duskBonus)
   }
-  if(!s.bridgeBy&&(day(s.t)>=B.bridgeDay||p.priority==='build')){
-    const shortage=s.store.wood<B.bridgeWood||s.store.stone<B.bridgeStone
-    const waiting=s.people.some(q=>q!==p&&q.job==='span')
-    const own=p.name==='阿木'
-    const reason=own?'阿木想亲手补上那块木板。':'西河的桥还缺一块木板。'
-    offer('span',bank,0,own?B.ai.span:B.ai.help,reason,'build',B.ai.bridgeTime,shortage?'资源不足':waiting?'已被别人预约':'',
-      own?B.craftBonus:day(s.t)>=B.helpDay?B.helpBonus:0)
+  if(['visit','pack','repair','gather','tend','grind'].includes(p.priority)){
+    const task=p.priority
+    const target={visit:bank,pack:s.list('home')[0],repair:s.list('home')[0],gather:s.list('camp')[0],
+      tend:s.list('wheat').find(o=>o.growth<1),grind:s.list('mill')[0]}[task]
+    const active=p.wishes.some(w=>w.kind===task||task==='tend'&&w.kind==='rain')
+    if(task==='visit'&&hour>=B.ai.visitStart&&hour<B.ai.visitEnd&&p.story?.lastVisit!==day(s.t)){
+      offer(task,target,0,0,'想在河边见一见朋友。','',B.ai.visitTime,'',B.taskBonus)
+    }else if(active&&task!=='visit'){
+      const reap=task==='grind'&&!p.wheat
+      const at=reap?s.list('wheat').find(o=>o.growth>=B.ready):target
+      const shortage=task==='repair'&&(s.store.wood<B.repairWood||s.store.stone<B.repairStone)||
+        task==='pack'&&(s.store.food<B.pack||s.store.wood<B.crateWood||s.store.stone<B.crateStone||s.store.reserve>=s.people.length*B.reserveCap)
+      offer(reap?'reap':task,at,0,0,'还记得你替我安排的心愿。','',B.ai.workTime,shortage?'资源不足':'',B.taskBonus)
+    }
   }
 }
 export function storyWork(s,p){
-  if(p.job==='visit'){
+  if(p.job==='visit'&&p.story){
     p.story.visits++;p.story.lastVisit=day(s.t)
     fulfill(s,'visit',p.name,null,p)
-  }
-  if(p.job==='span'&&!s.bridgeBy&&s.store.wood>=B.bridgeWood&&s.store.stone>=B.bridgeStone){
-    s.store.wood-=B.bridgeWood;s.store.stone-=B.bridgeStone
-    for(const i of westBridge){s.ground[i]='bridge';delete s.edits[i]}
-    s.bridgeBy=p.name;s.index();s.changed();s.redraw(westBridge)
-    s.event('bridge',p.name+'修好了西河的桥')
-    fulfill(s,'bridge',p.name)
   }
 }
 

@@ -1,3 +1,4 @@
+import { assisted,respond } from './support.js'
 import { wishes } from '../content/wishes.js'
 import { B } from '../content/balance.js'
 import { remember } from './villagers.js'
@@ -23,21 +24,23 @@ export function ask(s){
     }
   }
 }
-export function fulfill(s,kind,by,tx,only){
+export function fulfill(s,kind,by,tx,only,settled){
   const put=(obj,k,v)=>tx?tx.set(obj,k,v):(obj[k]=v)
   const add=(obj,k,v)=>tx?tx.add(obj,k,v):(obj[k]+=v)
   for(const p of s.people){
     if(only&&only!==p)continue
     for(const w of [...p.wishes]){
       if(w.kind!==kind||w.id==='木·桥'&&!s.bridgeBy||kind==='bridge'&&w.id===kind&&wishes.bridge.missing(s,p))continue
-      const result={who:p.name,id:w.id,by,t:s.t}
+      if(w.id!==kind&&by!=='god'&&by!==p.name&&!settled&&kind!=='bridge')continue
+      const route=settled??(by==='god'?'god':assisted(s,p.name,kind)?'paved':'alone')
+      const result={who:p.name,id:w.id,by,t:s.t,route}
       if(tx){tx.remove(p.wishes,w);tx.push(s.fulfilled,result)}
       else {p.wishes.splice(p.wishes.indexOf(w),1);s.fulfilled.push(result)}
       put(p,'wishAfter',s.t+B.wishWait)
       put(p,'mood',clamp(p.mood+10,0,100))
       add(s,'faith',B.reward)
       add(s,'earned',B.reward)
-      add(s.axes,by==='god'?'guard':'release',by==='god'?B.answerGuard:B.release)
+      if(!settled&&route==='paved')respond(s,route,tx)
       const msg=(by==='god'?'守护神':by)+'回应了'+p.name+'的心愿 · '+w.text
       remember(s,p,msg,tx)
       s.event('heart',msg,s.t,tx)

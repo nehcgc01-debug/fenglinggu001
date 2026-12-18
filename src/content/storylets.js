@@ -21,7 +21,7 @@ memory('木1','阿木',q=>q.time>=205,[
   ['wood','桥桩上有一道刻痕，正好合我的手。可我明明是头一回来。']
 ])
 memory('木2','阿木',q=>q.seen('木1')&&q.lastBuilder('bridge'),[
-  ['given','一眨眼，桥就合上了。那年大雪，你也是这样，替所有人挡住了风。',q=>q.lastBuilder('bridge')==='god',{axis:{guard:1}}],
+  ['given','一眨眼，桥就合上了。那年大雪，你也是这样，替所有人挡住了风。',q=>q.lastBuilder('bridge')==='god'],
   ['hand','最后一块板，我自己钉好了。原来当年拆掉那堵墙的手，也曾这样发抖。',q=>q.lastBuilder('bridge')==='阿木',closer('小禾',B.bridgeBond)],
   ['shared','我没敢落锤，身旁有人接了过去。那天推开风墙的，原来有那么多双手。',null,closer('小禾',B.helperBond)]
 ])
