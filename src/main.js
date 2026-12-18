@@ -1,3 +1,4 @@
+import { localRecorder } from './ui/playtest.js'
 import { lesson } from './story/guide.js'
 import { attention,drawNeeds,routine,bubble } from './ui/attention.js'
 import { playback,nightOf } from './sim/clock.js'
@@ -44,6 +45,7 @@ const shapes={
 const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+shapes[k]+'"/></svg>';
 const canvas=$('#world'),c=canvas.getContext('2d',{alpha:false}),map=$('#map'),mc=map.getContext('2d');
 
+const recorder=localRecorder()
 const previous=new Map()
 let sim,ground,particles=[],visible=[];
 let manualNight=null,pressTimer,readingBubble=false
@@ -115,6 +117,7 @@ function toast(s){
 }
 function setSpeed(n,manual=false){
   if(manual)manualNight=nightOf(sim.t)
+  if(n!==speed)recorder.speed(n,manual?'manual':'system')
   speed=n;if(n)lastSpeed=n;
   $('#pause').innerHTML=svg(n?'pause':'play');
   document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('chosen',+b.dataset.speed===n));
@@ -157,6 +160,7 @@ function options(){
 }
 let priorLog='';
 function updateHUD(){
+  recorder.scan(sim)
   drawDay($('#daily'),sim,icon)
   drawNeeds($('#needs'),attention(sim),icon)
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
@@ -192,6 +196,7 @@ function init(){
   openMenu()
 }
 function openMenu(){
+  recorder.stop()
   atMenu=true
   let data;
   try{data=JSON.parse(localStorage.getItem(saveKey));}catch{}
@@ -201,6 +206,7 @@ function openMenu(){
     if(mode==='continue')loadGame(data)
     else if(mode==='story'||sim.t!==B.start||sim.mode!==mode||sim.commands.history.length)loadGame(null,571,mode)
     setTool(0);setSpeed(1);updateHUD();render()
+    recorder.begin(sim,speed)
     if(mode==='continue'&&data.version===1)save()
     if(sim.scenes.length)playScene()
   })
@@ -214,6 +220,7 @@ function inspect(p){
   selected=p;follow=false;detail.hidden=!p;
   if(!p){updateHUD();return;}
   $('#hint').hidden=true;
+  recorder.panel(p.k==='person'?'villager':'object')
   if(p.story)sim.commands.execute({type:'observe',id:p.id})
   const person=p.k==='person',animal=isAnimal(p.k);
   detail.innerHTML=heading(person?portraits(p):pictures[p.k],person?p.name:labels[p.k])+
@@ -252,6 +259,8 @@ function updateDetail(){
   }
 }
 function showPanel(screen){
+  if(!panel.open||panel.dataset.screen!==screen)recorder.panel(screen)
+  panel.dataset.screen=screen
   let html='';
   if(screen==='roster')html=heading('people','山谷里的五个人')+roster(sim)
   if(screen==='settings'){
@@ -259,6 +268,8 @@ function showPanel(screen){
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
       (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
+      '<h3>试玩记录</h3>'+row(btn('试玩记录 · '+(recorder.enabled?'开':'关'),'record',recorder.enabled),btn('导出 JSON','exportLog'),btn('清空并关闭','clearLog'))+
+      '<p class="privacy">'+(recorder.temporary?'浏览器禁止存储，请在关闭前导出。':'只存于本机，不会上传。')+'记录操作时间、面板、速度、空档、意图和记忆。</p>'+
       '<h3>文字与声音</h3>'+row(btn('日记与闲聊接口','narrative'),btn('回到主菜单','menu'))+
       '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
       row(btn('手动存档','save'),btn('读取存档','restore'),btn('新世界','new'))+
@@ -343,6 +354,11 @@ function handleAction(e){
     if(save()){panel.close();inspect(null);setTool(0);openMenu()}
     else toast('进度未能保存')
   }
+  else if(action==='record'){
+    recorder.enable(!recorder.enabled,sim,speed)
+    showPanel('settings')
+  }else if(action==='exportLog')recorder.download()
+  else if(action==='clearLog'){recorder.clear();showPanel('settings')}
   else if(action==='configure'){const msg=configure();panel.close();toast(msg)}
   else if(['names','fastNight','guide'].includes(action)){
     act({type:'setting',key:action,value:sim.settings[action]===false});showPanel('settings')
@@ -358,7 +374,7 @@ function handleAction(e){
     const ok=save(true);panel.close();toast(ok?'手动存档已保存':'浏览器存储空间不足或不可用');
   }else if(action.startsWith('confirm-')){
     const data=action==='confirm-restore'?readManual():null;
-    panel.close();loadGame(data,1+floor(rng(sim.seed+1)()*999999),sim.mode);setTool(0);setSpeed(1);updateHUD();save();
+    panel.close();recorder.stop();loadGame(data,1+floor(rng(sim.seed+1)()*999999),sim.mode);setTool(0);setSpeed(1);recorder.begin(sim,speed);updateHUD();save();
     toast(data?'已读取手动存档':'新的风铃谷已生成');
   }else if(action.startsWith('see-')){
     const p=sim.people.find(a=>a.id===+action.slice(4));
@@ -624,11 +640,22 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 window.addEventListener('blur',()=>keys.clear());
 window.addEventListener('resize',resize);
-window.addEventListener('pagehide',()=>save());
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+// Count activity only. Never retain keys, screen coordinates or settings form data.
+function activity(e){
+  if(!recorder.session||atMenu)return
+  if(e.type==='pointermove'&&!e.buttons)return
+  if(e.target.closest?.('[data-action="record"],[data-action="exportLog"],[data-action="clearLog"]'))return
+  if(recorder.session.first===null&&panel.open&&panel.dataset.screen==='settings'&&!panel.classList.contains('scene'))return
+  recorder.action()
+}
+for(const kind of ['pointerdown','pointermove','wheel','keydown'])window.addEventListener(kind,activity,{capture:true,passive:true})
+window.addEventListener('pagehide',()=>{recorder.flush();save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){recorder.flush();save()}});
 let last=performance.now(),hudTime=0,saveTime=0;
 function playScene(){
   clearTimeout(pressTimer);keys.clear();pointers.clear();stroke=null;multi=0;dragging=false;mouse=null
+  recorder.scan(sim)
+  if(sim.scenes.length)recorder.panel('dialogue')
   if(sim.scenes[0]?.memory)chime(880*Math.pow(2,lean(sim.axes)),.025,2.2)
   if(sim.scenes.length)dialogue(panel,sim.scenes[0],()=>{
     sim.commands.execute({type:'read'})
@@ -640,6 +667,7 @@ function frame(now){
   const dt=clamp((now-last)/1000,0,.1);last=now;
   if(!panel.open){
     const rate=playback(sim,speed,manualNight)
+    recorder.speed(rate,'auto')
     if($('#night').hidden!==(rate===speed))$('#night').hidden=rate===speed
     let step=dt*rate*(sim.mode==='story'?B.storyRate:1);
     while(step>0){

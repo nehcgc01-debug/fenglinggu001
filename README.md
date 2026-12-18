@@ -4,6 +4,10 @@
 
 ## 开始游戏
 
+[下载 M6 单文件试玩版](playtest/windvale-M6.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
+
+在 GitHub 文件页点右上角的下载按钮。把保存的 HTML 发给朋友，用电脑浏览器打开即可。
+
 使用 Node.js 22.12+ 或 24，运行 `npm ci` 和 `npm run dev`，访问终端显示的地址。构建请运行 `npm run build`。网站在 `dist/`，单文件版在 `dist-single/windvale.html`，可单独复制到电脑上打开。仓库根目录的 `风铃谷.html` 是保留的旧版本。
 
 故事模式在 1 倍速下约 71 分钟，阅读时间另计。清晨看看“今日风向”，点角色名册或气泡读心愿。想让阿木亲手修桥，可以用“蓝图 → 木桥”点西河断口，再给他托梦建造。想直接修好就用“显化 → 木桥”。沙盒可自由画地形、放生物，在设置里开启免费神力或生存压力。
@@ -15,6 +19,6 @@
 
 ## 验收与内容
 
-[设计](docs/DESIGN.md) · [决定与参数](docs/DECISIONS.md) · [验收记录](docs/REVIEW.md) · [M5 评审](docs/REVIEW-M5.md) · [结局分布](docs/endings-report.md) · [节奏报告](docs/pacing-report.md)
+[设计](docs/DESIGN.md) · [决定与参数](docs/DECISIONS.md) · [验收记录](docs/REVIEW.md) · [M5 评审](docs/REVIEW-M5.md) · [M6 评审](docs/REVIEW-M6.md) · [朋友试玩指南](docs/PLAYTEST.md) · [结局分布](docs/endings-report.md) · [节奏报告](docs/pacing-report.md)
 
 修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js` 和 `endings.js` 开始。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。
