@@ -4,9 +4,21 @@
 
 ## 开始游戏
 
-[下载 M9《炉边之约》单文件试玩版](playtest/windvale-M9.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
+[下载 M10《四季营造》单文件试玩版](playtest/windvale-M10.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
 
 在 GitHub 文件页点右上角的下载按钮。把保存的 HTML 发给朋友，用电脑浏览器打开即可。
+
+## 四季营造
+
+在故事或沙盒模式点“经营”，也可以按 **B**。先在林边开锯木坊，隔壁建采石场。两家会互相供货。想换地方，花一枚铜钱就能搬家。南街和村民共用物资，卖掉木料前，记得看看西河木桥还缺多少。
+
+![秋天的南街和四季暖房](docs/img/town-m10.png)
+
+每天有两张订单和一件街闻。留出一笔钱建地标，或按村里的人数摆一桌长街宴。每季还能去踏花、捞宝、分粮或点灯。点“快进到明天”会继续模拟村庄，遇到剧情或手动操作就停。
+
+想和朋友比一比两种经营办法，在设置中选“新世界”，输入同一个山谷编号。**21** 号可以选轮班钟楼或百货码头。留空会随机生成。重开前可以手动保存原来的一局。
+
+[南街玩法与对照试玩](docs/REVIEW-M10.md) · [设计决定](docs/DECISIONS.md#d37) · [保留的 M9 试玩版](playtest/windvale-M9.html)
 
 ## 炉边之约
 
@@ -54,4 +66,4 @@
 
 [设计](docs/DESIGN.md) · [决定与参数](docs/DECISIONS.md) · [验收记录](docs/REVIEW.md) · [M5 评审](docs/REVIEW-M5.md) · [M6 评审](docs/REVIEW-M6.md) · [M6.1 试玩改进](docs/REVIEW-M6.1.md) · [M7 河灯来信](docs/REVIEW-M7.md) · [朋友试玩指南](docs/PLAYTEST.md) · [结局分布](docs/endings-report.md) · [节奏报告](docs/pacing-report.md)
 
-修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js`、`endings.js`、`river.js`、`inn.js` 和 `hearth.js` 开始。河道布局在 `currents.js`。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。
+修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js`、`endings.js`、`river.js`、`inn.js`、`hearth.js` 和 `town.js` 开始。河道布局在 `currents.js`。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。

@@ -1,3 +1,4 @@
+import {createTown,settleTown} from './town.js'
 import { publish,morningWeather,closeDay } from '../story/intentions.js'
 import { startStory,tickStory,sandboxStory } from '../story/engine.js'
 import { fog } from '../story/query.js'
@@ -43,6 +44,7 @@ export class Valley {
     }
     if(!data)this.populate();
     restore(this,data);
+    this.town??=createTown(this)
     if(!data&&this.mode==='story')startStory(this)
     this.departures??=0
     for(const k of ['eggs','wool','reserve','flour'])this.store[k]??=0
@@ -251,6 +253,7 @@ export class Valley {
     }
     if(this.t%B.day<dt){
       if(this.mode==='story'){closeDay(this);morningWeather(this)}
+      settleTown(this)
       dawn(this)
       if(this.mode==='sandbox')sandboxStory(this)
     }

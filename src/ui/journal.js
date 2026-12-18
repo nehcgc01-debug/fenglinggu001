@@ -10,7 +10,7 @@ import { portrait } from '../art/portraits.js'
 
 const face=(name,mood)=>'<img class="face" alt="" src="'+portrait(name,mood)+'">'
 function valleyPage(s,icon,btn,row){
-  if(s.result)return summary(s.result)+book([village[s.result.title],...s.result.epilogues,...(s.result.hearth?[s.result.hearth]:[]),...(s.result.inn?[s.result.inn]:[]),...(s.result.letter?[s.result.letter]:[])])+
+  if(s.result)return summary(s.result)+book([village[s.result.title],...s.result.epilogues,...(s.result.town?[s.result.town]:[]),...(s.result.hearth?[s.result.hearth]:[]),...(s.result.inn?[s.result.inn]:[]),...(s.result.letter?[s.result.letter]:[])])+
     row(btn('河灯信匣','river'),btn('风驿记录','inn'),btn('炉边村志','hearth'))+row(btn('回到主菜单','menu'),btn('看看山谷','close',true))
   const {state,message,site}=bridgeStatus(s)
   const [wood,stone]=B.materials.bridge

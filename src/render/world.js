@@ -1,3 +1,4 @@
+import {drawStreet} from '../art/town.js'
 import {drawStalls} from '../art/hearth.js'
 import {drawInn} from '../art/inn.js'
 import {unlocked,nextBuild} from '../story/inn.js'
@@ -141,6 +142,7 @@ function ring(x,y,w,h,col){
     if(b>0)box(x+Math.sin(t+i)*2,y,2+3*b,1,b>.98?'#c6fffb':'#59deda');
   }
   ground.bridges(c);
+  drawStreet(c,sim)
   if(sim.mode==='story')drawInn(c,sim,nextBuild(sim)||unlocked(sim)>sim.inn.trips.length)
   if(sim.hearth.votes.length)drawStalls(c,sim)
   // Interpolate walking sprites only. Hit tests return the original entity.

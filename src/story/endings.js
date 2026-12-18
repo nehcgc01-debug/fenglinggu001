@@ -1,3 +1,4 @@
+import {townEnding} from '../sim/town.js'
 import {farewell,teamed,strained} from './hearth.js'
 import {pairs,afterwords} from '../content/hearth.js'
 import { innFarewell } from './inn.js'
@@ -58,6 +59,8 @@ export function finishStory(s){
   s.result={...assessment,keys,title,epilogues,winterUses,found:s.fragments.length,powers:s.interventions.length,
     villagers:s.fulfilled.filter(w=>w.by!=='god').length}
   s.scenes.push(village[title],...epilogues)
+  const town=townEnding(s)
+  if(town){s.result.town=town;s.scenes.push(town)}
   const hearth=farewell(s)
   if(hearth){s.result.hearth=hearth;s.scenes.push(hearth)}
   const inn=innFarewell(s)

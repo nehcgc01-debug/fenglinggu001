@@ -13,7 +13,8 @@ import { playback,nightOf } from './sim/clock.js'
 import { roster } from './ui/roster.js'
 import { drawDay } from './ui/day.js'
 import { feedback,tasks } from './sim/support.js'
-import { rng } from './sim/rng.js'
+import {openTown,townBadge} from './ui/town.js'
+import {streetAt} from './art/town.js'
 import { cast } from './content/characters.js'
 import { lean,impression } from './content/lines.js'
 import { journal as journalPages } from './ui/journal.js'
@@ -62,6 +63,7 @@ let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
 let tools=sandboxTools,recipient,friend,place,taskChoice
 let atMenu=true,blueprint=false,explained=false
+function freshSeed(){return 1+crypto.getRandomValues(new Uint32Array(1))[0]%999999}
 function loadGame(data,seed=571,mode='sandbox'){
   watching=null
   meetingView=null
@@ -109,6 +111,7 @@ function zoom(f,x=innerWidth/2,y=innerHeight/2){
   resize();cx+=(w-vw)*(x/innerWidth-.5);cy+=(h-vh)*(y/innerHeight-.5);limitCamera();
 }
 function meetingRate(){
+  if(watching?.town)return 96
   return watching?.fire&&sim.t-watching.start<20?4:waitRate
 }
 function render(){
@@ -190,6 +193,7 @@ function updateHUD(){
   drawDay($('#daily'),sim,icon,!!watching)
   riverBadge($('#river'),sim)
   innBadge($('#inn'),sim)
+  townBadge($('#town'),sim)
   drawNeeds($('#needs'),attention(sim),icon)
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
   if(tool&&sim.mode==='story'&&Number($('#options').dataset.unlocked)!==sim.earned)options()
@@ -230,7 +234,7 @@ function openMenu(){
   showMenu(panel,icon,slots,progress,recorder,mode=>{
     atMenu=false
     const data=slots[mode]
-    loadGame(data,571,mode)
+    loadGame(data,data?.seed??freshSeed(),mode)
     setTool(0);setSpeed(1);updateHUD();render()
     recorder.begin(sim,speed)
     if(data?.version===1)save()
@@ -327,6 +331,24 @@ function updateDetail(){
 function showPanel(screen,tab){
   if(!panel.open||panel.dataset.screen!==screen)recorder.panel(screen)
   panel.dataset.screen=screen
+  if(screen==='town'){
+    keys.clear()
+    openTown({panel,s:sim,act,icon,save,chime,wait(){
+      const start=day(sim.t)
+      panel.close();inspect(null);setTool(0)
+      watching=()=>{
+        if(sim.scenes.length||sim.result)return '风带来了一段往事'
+        if(day(sim.t)!==start){
+          save()
+          showPanel('town')
+          return '南街开市了'
+        }
+      }
+      watching.town=true
+      toast('快进到明天 · 轻触可停')
+    }})
+    return
+  }
   if(screen==='hearth'&&sim.mode==='story'){
     keys.clear()
     openHearth({panel,s:sim,tab,act,save,chime,icon,watch(){
@@ -367,7 +389,7 @@ function showPanel(screen,tab){
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
       (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster'),btn('风的记忆','journal'),btn('河灯来信','river'),btn('风驿驮队','inn'),btn('炉边之约','hearth')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
-      '<h3>试玩记录</h3>'+row(btn('试玩记录 · '+(recorder.enabled?'开':'关'),'record',recorder.enabled),btn('导出 JSON','exportLog'),btn('清空并关闭','clearLog'))+
+      row(btn('南街 · 经营与节庆','town'))+'<h3>试玩记录</h3>'+row(btn('试玩记录 · '+(recorder.enabled?'开':'关'),'record',recorder.enabled),btn('导出 JSON','exportLog'),btn('清空并关闭','clearLog'))+
       '<p class="privacy">'+(recorder.data.sessions.length?'已记录 '+recorder.data.sessions.length+' 段。':'')+(recorder.temporary?'浏览器禁止存储，请在关闭前导出。':'只存于本机，不会上传。')+'记录操作时间、面板、速度、空档、意图和记忆。</p>'+
       '<h3>文字与声音</h3>'+row(btn('日记与闲聊接口','narrative'),btn('回到主菜单','menu'))+
       '<h3>世界存档</h3><p>'+(progress.temporary?'进度暂存于本页，刷新或关闭会丢失本次更改。':'故事与沙盒分开自动保存，每种模式还可保留一份手动存档。')+'</p>'+
@@ -382,6 +404,8 @@ function showPanel(screen,tab){
   }
   if(screen==='help'){
     html=heading('book','玩法说明')+
+      '<h3>南街经营 · B</h3><p>点“经营”选地开坊。铜钱来自订单、陶窑和节庆。工坊每天零点自动送货，开工可额外生产，需支付标出的原料。工班当天用完，次日重置。把相配的工坊上下或左右挨着摆，可以多收货。</p>'+
+      '<p>点“街闻”处理当日来客。节庆整季都能玩，过关自动领一次奖励。快进会让全村一起过日子，遇到剧情或轻触会停。到设置的“新世界”里输入山谷编号，可以复玩同一套经营条件。</p>'+
       '<h3>观察村民</h3><p>用观察工具点村民，查看他当前的打算、饱腹度和体力。点左上角的风铃谷，可以为全村设定优先任务。</p>'+
       '<h3>改变世界</h3><p>选择底部工具，点击或拖动绘制。河水会阻断道路，用地形里的木桥连接两岸。清除可移走物件、动物和建筑，保留村民。</p>'+
       '<h3>听见心愿</h3><p>头顶的气泡藏着心愿。无论谁来回应，你都会得到信仰。工具旁的数字是需要的信仰点数。点风铃能翻看已找回的记忆。</p>'+
@@ -403,7 +427,7 @@ function showPanel(screen,tab){
   }
   if(screen==='village'){
     html=heading('people','风铃谷')+'<p>第 '+day(sim.t)+' 天　'+clockText(sim.t)+'　·　居民 '+sim.people.length+'　·　床位 '+sim.capacity()+'</p>'+
-      '<div class="inset">'+row(...resources.slice(1).map(([id,n],i)=>'<span>'+icon(id)+' '+n+' '+[sim.store.food,sim.store.wood,sim.store.stone,sim.faith][i]+'</span>'))+'</div>'+
+      row(btn('经营南街 · '+sim.town.coin+' 钱','town'))+'<div class="inset">'+row(...resources.slice(1).map(([id,n],i)=>'<span>'+icon(id)+' '+n+' '+[sim.store.food,sim.store.wood,sim.store.stone,sim.faith][i]+'</span>'))+'</div>'+
       '<div class="inset">'+row(...[['flour','面粉',sim.store.flour],['egg','蛋',sim.store.eggs],['wool','羊毛',sim.store.wool],['apple','冬储',sim.store.reserve]].map(([id,n,v])=>'<span>'+icon(id)+' '+n+' '+v+'</span>'))+'<p>面粉和蛋为累计产量，已计入食物。冬储会在冬日开仓。</p></div>'+
       (sim.mode==='story'?'<h3>风的记忆 · '+sim.fragments.length+'</h3><p>累计信仰 '+sim.earned+'。达到 4 可催生、点篝火和立篱笆，8 可盖屋，12 可建磨坊。木桥与雨从醒来时就可使用。</p>':'')+
       sim.sites.map(o=>row(btn('把材料留给'+labels[o.kind]+' · '+(o.wood+o.stone)+'/'+(o.need.wood+o.need.stone),'allocate-'+o.id,o.assigned))).join('')+
@@ -412,7 +436,8 @@ function showPanel(screen,tab){
   }
   if(screen==='new'||screen==='restore'){
     if(screen==='restore'&&!readManual()){panel.close();toast('还没有手动存档');return;}
-    html=heading('grass',screen==='new'?'生成新世界':'读取存档')+'<p>这会替换当前模式的自动进度。另一种模式和手动存档仍会保留。</p><div class="rule"></div>'+row(btn('取消','settings'),btn('确认','confirm-'+screen,true));
+    html=heading('grass',screen==='new'?'生成新世界':'读取存档')+'<p>这会替换当前模式的自动进度。另一种模式和手动存档仍会保留。</p>'+
+      (screen==='new'?'<label>山谷编号 · 当前 '+sim.seed+'<input id="seed" inputmode="numeric" maxlength="6" pattern="[1-9][0-9]{0,5}" placeholder="留空随机，或填 1 至 999999"></label><p>同一编号可复现地块、街闻、订单和节庆题目。</p>':'')+'<div class="rule"></div>'+row(btn('取消','settings'),btn('确认','confirm-'+screen,true));
   }
   panel.innerHTML=html;
   if(screen==='journal'){
@@ -448,6 +473,7 @@ function handleAction(e){
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
   if(action==='close'){if(panel.open)panel.close();else inspect(null);}
+  else if(action==='town')showPanel('town')
   else if(action==='favour')showPanel('hearth','favour')
   else if(action==='social')showPanel('hearth','pair')
   else if(action.startsWith('social-'))showPanel('hearth',+action.slice(7))
@@ -489,7 +515,10 @@ function handleAction(e){
     const ok=save(true);panel.close();toast(ok?'手动存档已保存':'仅保存在当前页面，请勿刷新或关闭');
   }else if(action.startsWith('confirm-')){
     const data=action==='confirm-restore'?readManual():null;
-    panel.close();recorder.stop();loadGame(data,1+floor(rng(sim.seed+1)()*999999),sim.mode);setTool(0);setSpeed(1);recorder.begin(sim,speed);updateHUD();save();
+    const input=$('#seed')
+    if(input&&!input.reportValidity())return
+    const seed=data?.seed??(Number(input?.value)||freshSeed())
+    panel.close();recorder.stop();loadGame(data,seed,sim.mode);setTool(0);setSpeed(1);recorder.begin(sim,speed);updateHUD();save();
     toast(data?'已读取手动存档':'新的风铃谷已生成');
   }else if(action.startsWith('see-')){
     const p=sim.people.find(a=>a.id===+action.slice(4));
@@ -577,6 +606,7 @@ $('#daily').onclick=e=>{
   else if(button.dataset.find)locate(button.dataset.find)
   else $('#daily').classList.toggle('fold')
 }
+$('#town').onclick=()=>showPanel('town')
 $('#inn').onclick=()=>showPanel('inn')
 $('#river').onclick=()=>showPanel('river')
 $('#roster').onclick=()=>showPanel('roster')
@@ -672,7 +702,7 @@ function hover(e){
   const hint=$('#hint');
   mouse=e.pointerType==='touch'?null:worldPoint(e);
   const msg=wishAt(e),obj=msg?.actor||(mouse&&tool===0&&!dragging&&hit(mouse));
-  if(!obj&&mouse&&!dragging&&!tool&&sim.mode==='story'&&(isInn(mouse)||hearthAt(sim,mouse))){
+  if(!obj&&mouse&&!dragging&&!tool&&(streetAt(sim,mouse)||sim.mode==='story'&&(isInn(mouse)||hearthAt(sim,mouse)))){
     canvas.style.cursor='pointer';hint.hidden=true;return
   }
   canvas.style.cursor=dragging?'grabbing':obj?'pointer':'';
@@ -726,7 +756,8 @@ function release(e){
       if(readingBubble)setTimeout(()=>$('#hint').hidden=true,1600)
       else{
         const pt=worldPoint(e),picked=wishAt(e)?.actor??hit(pt)
-        if(!picked&&sim.mode==='story'&&isInn(pt))showPanel('inn')
+        if(!picked&&streetAt(sim,pt))showPanel('town')
+        else if(!picked&&sim.mode==='story'&&isInn(pt))showPanel('inn')
         else if(!picked&&sim.mode==='story'&&hearthAt(sim,pt))showPanel('hearth','log')
         else inspect(picked??null)
       }
@@ -791,6 +822,7 @@ window.addEventListener('keydown',e=>{
   if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed,true);}
   else if(code==='escape'){if(selected)inspect(null);else setTool(0);}
   else if(shortcut(sim.mode==='story',code)>=0)setTool(shortcut(sim.mode==='story',code));
+  else if(code==='b'&&!e.repeat)showPanel('town');
   else if(code==='f'&&sim.mode==='story'&&!e.repeat)showPanel('hearth');
   else if(code==='j'&&sim.mode==='story'&&!e.repeat)showPanel('inn');
   else if(code==='l'&&sim.mode==='story'&&!e.repeat)showPanel('river');
@@ -861,7 +893,7 @@ function frame(now){
         if(news){
           watching=null
           updateHUD()
-          if(!meetingView&&!sim.scenes.length)toast(news)
+          if(!meetingView&&!panel.open&&!sim.scenes.length)toast(news)
           break
         }
       }
