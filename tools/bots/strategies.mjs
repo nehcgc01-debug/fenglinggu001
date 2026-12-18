@@ -1,34 +1,60 @@
-import { B } from '../../src/content/balance.js'
-import { cell } from '../../src/sim/grid.js'
-import { westBridge } from '../../src/story/query.js'
+import { config as C } from './config.mjs'
 
-// No hidden axes, story flags or RNG access. Each strategy sees ordinary player information.
-const assign=(s,act,name,value)=>act({type:'priority',id:s.people.find(p=>p.name===name).id,value})
-function rain(s,act){
-  if(!s.rain&&s.faith>=B.cost.rain)act({type:'rain'})
+export const strategies=['重度神迹','完全不管','全铺路','协助型','偏爱小禾','随机玩家']
+function stream(seed){
+  let n=(seed^C.randomSeed)>>>0
+  return ()=>{n^=n<<13;n^=n>>>17;n^=n<<5;return (n>>>0)/4294967296}
 }
-export const strategies={
-  重度使用神力(s,act){
-    if(s.t===B.start)act({type:'bridge',cell:westBridge[3]})
-    if(s.t%B.heavyInterval===0){
-      const crop=s.list('wheat').find(o=>o.growth<.7)
-      if(crop&&s.earned>=B.unlock.grow&&s.faith>=B.cost.grow)act({type:'grow',cell:cell(crop.x,crop.y)})
-      else rain(s,act)
+const powers={repair:'home',gather:'camp',grind:'mill',tend:'rain',food:'grow'}
+function miracle(v,act,kind){
+  const type=powers[kind]??kind
+  if(!v.canUse(type))return false
+  if(type==='rain')return !v.rain&&act({type})
+  const cell=type==='bridge'?v.bridge:type==='grow'?v.crops.find(o=>o.growth<C.cropCutoff)?.cell:v.vacant(type)
+  return cell>=0&&act({type,cell})
+}
+function pave(v,act,p,kind,alone=false){
+  if(['bridge','camp','home','mill'].includes(kind)&&!v.sites.some(o=>o.kind===kind)){
+    const cell=kind==='bridge'?v.bridge:v.vacant(kind)
+    if(cell>=0)act({type:'blueprint',kind,cell})
+  }
+  const value=({bridge:'build',food:'food',rain:'tend',home:'build'})[kind]??kind
+  if(value==='visit'&&!alone)for(const q of v.people.filter(q=>q.name==='南风'))
+    act({type:'priority',id:q.id,value})
+  act({type:'priority',id:p.id,value})
+}
+export function player(label,seed,scale=1){
+  const draw=stream(seed),chance=draw(),attention=C.attentionMin+(1-C.attentionMin)*draw()
+  const focus=new Map(),handled=new Set()
+  const interval=({重度神迹:C.heavyInterval,偏爱小禾:C.favorInterval,全铺路:C.paveInterval,
+    协助型:C.balancedInterval,随机玩家:C.randomInterval})[label]*scale
+  let next=0,powerAt=0
+  return (v,act)=>{
+    if(label==='完全不管'||v.t<next)return
+    const frequent=label==='重度神迹'||label==='偏爱小禾'
+    if(!frequent)next=(next||v.t)+interval
+    for(const p of v.people){
+      if(!focus.has(p.id))focus.set(p.id,draw()<attention)
+      if(label==='偏爱小禾'&&p.name!=='小禾'||label==='随机玩家'&&!focus.get(p.id))continue
+      for(const w of p.wishes){
+        const key=p.id+' '+w.text
+        if(handled.has(key))continue
+        if(w.kind==='bridge'&&v.sites.some(o=>o.kind==='bridge'))continue
+        const direct=label==='重度神迹'||label==='偏爱小禾'||label==='随机玩家'&&draw()<chance
+        if(direct&&miracle(v,act,w.kind))continue
+        if(label==='重度神迹')continue
+        if(label==='偏爱小禾'&&v.t<powerAt)continue
+        if(label==='偏爱小禾')powerAt=v.t+interval
+        pave(v,act,p,w.kind,label==='偏爱小禾')
+        handled.add(key)
+      }
     }
-  },
-  完全放手(){},
-  均衡(s,act){
-    if(s.t===B.start)assign(s,act,'阿木','build')
-    if(s.t===B.day)assign(s,act,'阿木','all')
-    if(s.t%B.balancedInterval===0)rain(s,act)
-  },
-  只偏爱小禾(s,act){
-    const p=s.people.find(p=>p.name==='小禾')
-    if(s.t===B.start)assign(s,act,p.name,'food')
-    if(p.wishes.some(w=>w.kind==='tend'||w.kind==='rain'))rain(s,act)
-    if(s.t%B.favorInterval===0&&s.earned>=B.unlock.grow&&s.faith>=B.cost.grow){
-      const o=s.byId.get(p.target)
-      if(o?.k==='wheat'&&o.growth<1)act({type:'grow',cell:cell(o.x,o.y)})
+    const hungry=v.season==='长冬'&&v.store.food<C.lowFood*v.people.length
+    if(label==='协助型'&&v.dry&&!v.rain)miracle(v,act,'rain')
+    if(label==='协助型'&&hungry)miracle(v,act,'grow')
+    if(label==='重度神迹'&&v.t>=powerAt){
+      powerAt=v.t+interval
+      if(!miracle(v,act,'grow'))miracle(v,act,'rain')
     }
   }
 }

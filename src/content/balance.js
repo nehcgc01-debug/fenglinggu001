@@ -1,7 +1,6 @@
 // One game unit is one second at 1×. All periods use simulation time.
 export const B = {
   heavyWinter:5,farLead:4,echoMargin:3,echoBonds:50,echoPieces:16,personalBond:55,
-  heavyInterval:360,balancedInterval:850,favorInterval:480,
   storyEvery:5, fogStep:36, duskBonus:200,craftBonus:148,helpBonus:94, bridgeDay:2,helpDay:4,bridgeWood:16,bridgeStone:6,
   unlock:{bridge:0,rain:0,grow:4,camp:4,fence:4,home:8,mill:12},
   longWinter:6,severity:1.15,heatExtra:2,winterFood:3,winterWood:13.2,winterBonds:45,
