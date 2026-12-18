@@ -4,11 +4,17 @@
 
 ## 开始游戏
 
-[下载 M6.1 单文件试玩版](playtest/windvale-M6.1.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
+[下载 M7《河灯来信》单文件试玩版](playtest/windvale-M7.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
 
 在 GitHub 文件页点右上角的下载按钮。把保存的 HTML 发给朋友，用电脑浏览器打开即可。
 
-![风铃谷启动画面](docs/img/title-m61.png)
+## 河灯来信
+
+南风的邮袋里有一封旧信，收信人写着“最后一个醒着的人”。进入故事模式，点“河灯”或按 L，转动水上的箭头，把信送到其中一个渡口。点收信人可以提示一步。等光路连到头像再放灯。每封信只送给一人，寄出的信会影响后面的来信、回礼和最后的告别。
+
+![把第一盏灯送到阿木的渡口](docs/img/river-m7.png)
+
+每天清晨有新信，错过的可以在长冬结束前补送。信匣能重读回信。完成或跳过引导后，可以从“今日风向”快进到下一件事，随时再点一次停下。阅读对白时，点画面或按回车可展开全文，再按一次继续。
 
 使用 Node.js 22.12+ 或 24，运行 `npm ci` 和 `npm run dev`，访问终端显示的地址。构建请运行 `npm run build`。网站在 `dist/`，单文件版在 `dist-single/windvale.html`，可单独复制到电脑上打开。仓库根目录的 `风铃谷.html` 是保留的旧版本。
 
@@ -22,6 +28,6 @@
 
 ## 验收与内容
 
-[设计](docs/DESIGN.md) · [决定与参数](docs/DECISIONS.md) · [验收记录](docs/REVIEW.md) · [M5 评审](docs/REVIEW-M5.md) · [M6 评审](docs/REVIEW-M6.md) · [M6.1 试玩改进](docs/REVIEW-M6.1.md) · [朋友试玩指南](docs/PLAYTEST.md) · [结局分布](docs/endings-report.md) · [节奏报告](docs/pacing-report.md)
+[设计](docs/DESIGN.md) · [决定与参数](docs/DECISIONS.md) · [验收记录](docs/REVIEW.md) · [M5 评审](docs/REVIEW-M5.md) · [M6 评审](docs/REVIEW-M6.md) · [M6.1 试玩改进](docs/REVIEW-M6.1.md) · [M7 河灯来信](docs/REVIEW-M7.md) · [朋友试玩指南](docs/PLAYTEST.md) · [结局分布](docs/endings-report.md) · [节奏报告](docs/pacing-report.md)
 
-修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js` 和 `endings.js` 开始。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。
+修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js`、`endings.js` 和 `river.js` 开始。河道布局在 `currents.js`。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。

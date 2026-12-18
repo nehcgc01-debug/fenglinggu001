@@ -1,5 +1,6 @@
 // Periods use simulation seconds. Story playback advances storyRate units per second at 1×.
 export const B = {
+  river:{gift:{wood:8,food:12,reserve:8,stone:5,faith:4},light:2,bond:8},
   heavyWinter:5,echoEngagement:18,returnDays:[8,10,12,14],echoLow:.35,echoHigh:.65,echoBonds:50,echoKeyWishes:3,personalBond:55,
   storyEvery:5, fogStep:36, duskBonus:200,craftBonus:148,helpBonus:94, materials:{bridge:[16,6],home:[18,8],camp:[5,2],fence:[3,0],mill:[16,12]},
   assistWindow:480,haul:8,haulTime:3,siteScore:145,carryBonus:105,taskBonus:186,

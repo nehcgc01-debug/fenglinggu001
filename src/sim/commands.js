@@ -1,3 +1,4 @@
+import { deliver } from '../story/river.js'
 import { cardItems } from '../story/intentions.js'
 import { advanceGuide } from '../story/guide.js'
 import { divineAnswers } from '../content/wishes.js'
@@ -81,6 +82,7 @@ export class Commands{
   }
   execute(cmd,stroke){
     const s=this.sim,k=cmd.type,tx=new Delta(s)
+    if(k==='lantern')return deliver(s,cmd,tx)
     if(s.mode==='story'&&forbidden.includes(k))return {ok:false,error:'这件事留给沙盒里的风吧'}
     const last=this.history.at(-1)
     const group=stroke&&last?.stroke===stroke?last:{stroke,deltas:[],t:s.t}

@@ -1,3 +1,4 @@
+import { letters } from '../content/river.js'
 import {bridgeStatus,journalCopy} from './bridge.js'
 import { day,clockText } from '../sim/grid.js'
 import { B } from '../content/balance.js'
@@ -9,8 +10,8 @@ import { portrait } from '../art/portraits.js'
 
 const face=(name,mood)=>'<img class="face" alt="" src="'+portrait(name,mood)+'">'
 function valleyPage(s,icon,btn,row){
-  if(s.result)return summary(s.result)+book([village[s.result.title],...s.result.epilogues])+
-    row(btn('回到主菜单','menu'),btn('看看山谷','close',true))
+  if(s.result)return summary(s.result)+book([village[s.result.title],...s.result.epilogues,...(s.result.letter?[s.result.letter]:[])])+
+    row(btn('河灯信匣','river'),btn('回到主菜单','menu'),btn('看看山谷','close',true))
   const {state,message,site}=bridgeStatus(s)
   const [wood,stone]=B.materials.bridge
   const wants=s.people.flatMap(p=>p.wishes.map(w=>'<button class="wishRow" data-action="see-'+p.id+'">'+
@@ -20,7 +21,7 @@ function valleyPage(s,icon,btn,row){
     row(btn('去桥边','west'),...(site?[btn(site.assigned?'已指定材料':'指定材料','reserveWest',site.assigned)]:
       state==='broken'?[btn('选木桥蓝图','planWest',true)]:[]))+'</section>'+
     '<h3>还在等待的愿望</h3>'+(wants.join('')||'<p>'+journalCopy.quiet+'</p>')+
-    '<h3>越冬</h3><p>'+journalCopy.winter+'</p>'
+    '<h3>越冬</h3><p>'+journalCopy.winter+'</p>'+row(btn('河灯来信　'+s.letters.length+' / '+letters.length,'river'))
 }
 function collection(s){
   return cast.map(({name})=>{
@@ -35,7 +36,11 @@ function collection(s){
 function recaps(s,icon){
   const days=s.days.filter(d=>d.recap).reverse()
   return days.map(d=>'<div class="recap"><h3>'+icon(d.weather.actual==='晴'?'sun':'cloud')+'第 '+d.day+' 天</h3>'+
-    '<p>'+d.recap.text+'</p></div>').join('')||'<p>'+journalCopy.dusk+'</p>'
+    '<p>'+d.recap.text+'</p>'+s.letters.filter(r=>day(r.t)===d.day).map(r=>{
+      const letter=letters[r.index]
+      return '<button class="wishRow" data-action="letter-'+r.index+'">'+icon('lantern')+
+        '<b>'+letter.ports[r.port].who+'</b><span>'+letter.title+'</span>›</button>'
+    }).join('')+'</div>').join('')||'<p>'+journalCopy.dusk+'</p>'
 }
 export function journal(s,tab,icon,btn,row){
   return '<nav class="pages" aria-label="风的记忆">'+journalCopy.tabs.map((name,i)=>

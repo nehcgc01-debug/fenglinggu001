@@ -1,8 +1,8 @@
 import { B } from './balance.js'
 // All lines are editable drafts. An id identifies a memory across its variants.
 export const script={
-  snow:{who:'风',draft:true,text:'长冬回来了。雪封住田埂，屋里还亮着灯。粮箱已经打开，谁家的柴不够，就请在火边多坐一会儿。'},
-  wake:{who:'风',draft:true,text:'你在空村里醒来。一只风铃垂着，里面没有舌头。有人在河边喊了一声，你竟然回过头去。'}
+  snow:{who:'风',chapter:'长冬将至',draft:true,text:'长冬回来了。雪封住田埂，屋里还亮着灯。粮箱已经打开，谁家的柴不够，就请在火边多坐一会儿。'},
+  wake:{who:'风',chapter:'无声的铃',draft:true,text:'风铃没有铃舌，却响了一声。你在河边醒来。邮差举起一封旧信，朝着风喊：「最后一个醒着的人，还在吗？」你竟然回过头去。'}
 }
 export const storylets=[]
 const god=id=>['fulfilledBy',id,'god']

@@ -1,10 +1,12 @@
+import { watchValley,waitRate } from './ui/next.js'
+import { openRiver,riverBadge } from './ui/river.js'
 import { localRecorder } from './ui/playtest.js'
 import { lesson } from './story/guide.js'
 import { attention,drawNeeds,routine,bubble } from './ui/attention.js'
 import { playback,nightOf } from './sim/clock.js'
 import { roster } from './ui/roster.js'
 import { drawDay } from './ui/day.js'
-import { feedback } from './sim/support.js'
+import { feedback,tasks } from './sim/support.js'
 import { rng } from './sim/rng.js'
 import { cast } from './content/characters.js'
 import { lean,impression } from './content/lines.js'
@@ -48,13 +50,14 @@ const recorder=localRecorder(),progress=browserProgress()
 const westX=(X(westBridge[0])+X(westBridge.at(-1)))/2,westY=Y(westBridge[0])
 const previous=new Map()
 let sim,ground,particles=[],visible=[];
-let manualNight=null,pressTimer,readingBubble=false
+let watching=null,manualNight=null,pressTimer,readingBubble=false
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
 let tools=sandboxTools,recipient,friend,place,taskChoice
 let atMenu=true,blueprint=false,explained=false
 function loadGame(data,seed=571,mode='sandbox'){
+  watching=null
   manualNight=null
   $('#daily').signature=null
   clearSpeech();previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
@@ -70,7 +73,7 @@ function loadGame(data,seed=571,mode='sandbox'){
   sim.emit=(a,img,label,notice=false)=>particles.push({id:a.id,notice,x:a.x,y:a.y-26,img,label,age:0});
   sim.redraw=cells=>ground.refresh(cells);
   sim.onChoose=p=>{
-    if(showThoughts&&routine(playback(sim,speed,manualNight),selected,p.id)&&p.job==='chat'&&Math.abs(p.x-cx)<vw*.42&&Math.abs(p.y-cy)<vh*.37)say(sim,p)
+    if(showThoughts&&!watching&&routine(playback(sim,speed,manualNight),selected,p.id)&&p.job==='chat'&&Math.abs(p.x-cx)<vw*.42&&Math.abs(p.y-cy)<vh*.37)say(sim,p)
   }
   sim.changed=()=>ground.map();
   cx=cy=0;z=1;selected=null;follow=false;
@@ -104,7 +107,7 @@ function render(){
     if(innerWidth<=600)cy-=vh*.155;
     limitCamera();
   }
-  const rate=playback(sim,speed,manualNight)
+  const rate=watching?waitRate:playback(sim,speed,manualNight)
   if(rate>=5&&!$('#speech').hidden)clearSpeech()
   updateWest()
   moveSpeech(sim,cx,cy,vw,vh)
@@ -174,7 +177,8 @@ let priorLog='';
 function updateHUD(){
   recorder.scan(sim)
   document.body.classList.toggle('canUndo',sim.commands.history.length>0)
-  drawDay($('#daily'),sim,icon)
+  drawDay($('#daily'),sim,icon,!!watching)
+  riverBadge($('#river'),sim)
   drawNeeds($('#needs'),attention(sim),icon)
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
   if(tool&&sim.mode==='story'&&Number($('#options').dataset.unlocked)!==sim.earned)options()
@@ -235,7 +239,7 @@ function inspect(p){
   if(p.story)sim.commands.execute({type:'observe',id:p.id})
   const person=p.k==='person',animal=isAnimal(p.k);
   detail.innerHTML=heading(person?portraits(p):pictures[p.k],person?p.name:labels[p.k])+
-    '<div id="stats"></div>'+(person?'<h3>'+(sim.mode==='story'?'托梦 · 明早散去':'优先任务')+'</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
+    (p.story?'<div id="respond"></div>':'')+'<div id="stats"></div>'+(person?'<h3>'+(sim.mode==='story'?'托梦 · 明早散去':'优先任务')+'</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
     (person?'<p id="diary"></p>':'')+
     (animal||person?'<div class="rule"></div>'+row(btn('跟随视角','follow')):'')+(person?'<section id="thinking"></section>':'');
   if(p.story){
@@ -247,9 +251,41 @@ function inspect(p){
   if(person)diary(sim,p,$('#diary'))
   updateHUD();
 }
+// Suggest an existing tool for the villager's current wish. The player
+// can still change the recipient or location before sending anything.
+function suggestion(p){
+  if(lesson(sim)||sim.result)return
+  const d=sim.days.at(-1)
+  const item=d?.day===day(sim.t)&&d.items.find(o=>o.who===p.name&&!o.done&&!o.skipped&&!o.guide)
+  const wish=item||p.wishes[0]
+  if(!wish)return
+  const {kind,text,friend:other}=wish
+  if(other)return {text,title:'风语 · 约'+other+'去河边',other}
+  if(kind==='bridge'&&!sim.bridgeBy)return {text,title:'看看西河木桥',bridge:true}
+  if(['camp','mill','home'].includes(kind)&&!sim.sites.some(o=>o.kind===kind))return {text,title:'选'+labels[kind]+'蓝图',plan:kind}
+  const value=tasks[kind]??(kind==='wood'?'wood':null)
+  if(value)return {text,title:'托梦 · '+labels[value],value}
+}
+function respondTo(p){
+  const offer=suggestion(p)
+  if(!offer)return
+  if(offer.bridge){inspect(null);setTool(0);showPanel('journal')}
+  else if(offer.plan){setTool(4);mode=offer.plan;options()}
+  else if(offer.other){
+    friend=sim.people.find(q=>q.name===offer.other).id;place='河边';setTool(6)
+  }else{taskChoice=offer.value;setTool(5)}
+}
 function updateDetail(){
   const p=selected;
   if(p.k==='person'){
+    if(p.story){
+      const response=$('#respond'),offer=suggestion(p)
+      const key=offer&&offer.title+offer.text
+      if(response.key!==key){
+        response.key=key
+        response.innerHTML=offer?row(btn(offer.title+'　›','respond',true)):''
+      }
+    }
     $('#stats').innerHTML=meter('饱腹',p.food,'#ffb651')+meter('体力',p.energy,'#95d465')+meter('心情',p.mood,'#ff9195')+
     '<p>'+p.traits.join(' · ')+(p.cold?' · 有些冷':'')+(p.wheat?' · 背着麦子':'')+'</p>'+p.wishes.map(w=>'<p>祈愿 · '+w.text+'</p>').join('')+
     '<div class="inset"><strong>'+task(p)+'</strong><p>'+(p.job?p.reason:'看看周围有什么需要帮忙的。')+'</p></div>';
@@ -275,15 +311,20 @@ function updateDetail(){
     $('#stats').innerHTML='<p>'+desc[p.k]+'</p>'+extra;
   }
 }
-function showPanel(screen,tab=0){
+function showPanel(screen,tab){
   if(!panel.open||panel.dataset.screen!==screen)recorder.panel(screen)
   panel.dataset.screen=screen
+  if(screen==='river'){
+    keys.clear()
+    openRiver({panel,s:sim,act,save,icon,chime,entry:tab})
+    return
+  }
   let html='';
   if(screen==='roster')html=heading('people','山谷里的五个人')+roster(sim)
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
-      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster'),btn('风的记忆','journal')):'')+
+      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster'),btn('风的记忆','journal'),btn('河灯来信','river')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
       '<h3>试玩记录</h3>'+row(btn('试玩记录 · '+(recorder.enabled?'开':'关'),'record',recorder.enabled),btn('导出 JSON','exportLog'),btn('清空并关闭','clearLog'))+
       '<p class="privacy">'+(recorder.data.sessions.length?'已记录 '+recorder.data.sessions.length+' 段。':'')+(recorder.temporary?'浏览器禁止存储，请在关闭前导出。':'只存于本机，不会上传。')+'记录操作时间、面板、速度、空档、意图和记忆。</p>'+
@@ -296,7 +337,7 @@ function showPanel(screen,tab=0){
     html=heading('book','叙事设置')+controls+row(btn('返回','settings'),btn('保存设置','configure',true))
   }
   if(screen==='journal'){
-    html=heading('bell',sim.result?.title??'风的记忆')+journalPages(sim,tab,icon,btn,row)
+    html=heading('bell',sim.result?.title??'风的记忆')+journalPages(sim,tab??0,icon,btn,row)
   }
   if(screen==='help'){
     html=heading('book','玩法说明')+
@@ -310,6 +351,8 @@ function showPanel(screen,tab=0){
   }
   if(screen==='help'&&sim.mode==='story'){
     html=heading('bell','风的力量')+storyTools.map(([name,id,,tip])=>'<p><b>'+name+'</b>　'+tip+'</p>').join('')+
+      '<h3>河灯来信</h3><p>点河灯或按 L。旋转风向标把信送到一个渡口，沿途可拾取萤火。每天清晨解锁一封，漏掉的信可以在长冬结束前补送。信匣里能重读回信。</p>'+
+      '<h3>等一等</h3><p>引导结束后，可从今日风向快进到下一个事件。再次点击可提前停止，恢复先前的速度。</p>'+
       '<p>按数字键切换。点今日风向可收起卡片。托梦和风语在次日清晨散去，吃饭和休息仍可能更重要。</p>'+row(btn('返回','settings'))
   }
   if(screen==='history'){
@@ -362,6 +405,8 @@ function handleAction(e){
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
   if(action==='close'){if(panel.open)panel.close();else inspect(null);}
+  else if(action.startsWith('letter-'))showPanel('river',Number(action.slice(7)))
+  else if(action==='respond'&&selected?.story)respondTo(selected)
   else if(action==='menu'){
     save();panel.close();inspect(null);setTool(0);openMenu()
   }
@@ -471,7 +516,12 @@ $('#needs').onclick=e=>{
 $('#daily').onclick=e=>{
   const button=e.target.closest('button')
   if(!button)return
-  if(button.dataset.step==='west'){inspect(null);setTool(0);focusWest();showPanel('journal')}
+  if(button.dataset.step==='wait'){
+    watching=watching?null:watchValley(sim)
+    updateHUD()
+  }
+  else if(button.dataset.step==='river')showPanel('river')
+  else if(button.dataset.step==='west'){inspect(null);setTool(0);focusWest();showPanel('journal')}
   else if(button.dataset.step==='skipAll')act({type:'setting',key:'guide',value:false})
   else if(button.dataset.step){
     const step=button.dataset.step
@@ -480,6 +530,7 @@ $('#daily').onclick=e=>{
   else if(button.dataset.find)locate(button.dataset.find)
   else $('#daily').classList.toggle('fold')
 }
+$('#river').onclick=()=>showPanel('river')
 $('#roster').onclick=()=>showPanel('roster')
 $('#journal').onclick=()=>{
   if(lesson(sim)?.kind==='bell')act({type:'bell'})
@@ -684,6 +735,7 @@ window.addEventListener('keydown',e=>{
   if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed,true);}
   else if(code==='escape'){if(selected)inspect(null);else setTool(0);}
   else if(shortcut(sim.mode==='story',code)>=0)setTool(shortcut(sim.mode==='story',code));
+  else if(code==='l'&&sim.mode==='story'&&!e.repeat)showPanel('river');
   else if(code==='h')$('#home').click();
   else if(code==='z'&&!e.shiftKey&&!e.repeat){e.preventDefault();rewind();}
   else if(code==='+'||code==='=')zoom(1.2);
@@ -692,10 +744,14 @@ window.addEventListener('keydown',e=>{
   else keys.add(code);
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur',()=>keys.clear());
+window.addEventListener('blur',()=>{keys.clear();watching=null});
 window.addEventListener('resize',resize);
 // Count activity only. Never retain keys, screen coordinates or settings form data.
 function activity(e){
+  if(watching&&e.type!=='pointermove'&&!e.target.closest?.('[data-step="wait"]')){
+    watching=null
+    // Let the current click finish before drawing a new day card.
+  }
   if(!recorder.session||atMenu)return
   if(e.type==='pointermove'&&!e.buttons)return
   if(e.target.closest?.('[data-action="record"],[data-action="exportLog"],[data-action="clearLog"]'))return
@@ -720,9 +776,9 @@ function playScene(){
 function frame(now){
   const dt=clamp((now-last)/1000,0,.1);last=now;
   if(!panel.open){
-    const rate=playback(sim,speed,manualNight)
+    const rate=watching?waitRate:playback(sim,speed,manualNight)
     recorder.speed(rate,'auto')
-    if($('#night').hidden!==(rate===speed))$('#night').hidden=rate===speed
+    $('#night').hidden=!!watching||rate===speed
     let step=dt*rate*(sim.mode==='story'?B.storyRate:1);
     while(step>0){
       const d=Math.min(step,.1)
@@ -730,7 +786,18 @@ function frame(now){
         previous.clear()
         for(const a of [...sim.people,...sim.animals])previous.set(a.id,{x:a.x,y:a.y,move:a.move})
       }
+      const before=sim.t
       sim.advance(d);step-=d
+      if(watching&&sim.t!==before){
+        const news=watching()
+        if(news){
+          watching=null
+          updateHUD()
+          if(!sim.scenes.length)toast(news)
+          break
+        }
+      }
+      if(sim.scenes.length||sim.result)break
     }
     const dx=(keys.has('d')||keys.has('arrowright'))-(keys.has('a')||keys.has('arrowleft'));
     const dy=(keys.has('s')||keys.has('arrowdown'))-(keys.has('w')||keys.has('arrowup'));

@@ -1,14 +1,16 @@
+import { available } from '../story/river.js'
 import { portrait } from '../art/portraits.js'
 import { lesson } from '../story/guide.js'
 import { lean } from '../content/lines.js'
 
 const title={text:'今日风向',draft:true}
-export function drawDay(el,s,icon){
+export function drawDay(el,s,icon,waiting=false){
   const d=s.days.at(-1)
   if(!d||s.result){el.hidden=true;return}
   el.hidden=false
   const forecast=d.weather.tomorrow,step=lesson(s)
-  const signature=[d.day,d.items.map(o=>Number(!!o.done)),forecast,step?.kind,s.settings.guide,step?.kind==='bell'&&lean(s.axes),s.guidedAt,s.bridgeBy,s.sites.some(o=>o.west)].join('|')
+  const mail=available(s)>s.letters.length
+  const signature=[waiting,mail,d.day,d.items.map(o=>Number(!!o.done)),forecast,step?.kind,s.settings.guide,step?.kind==='bell'&&lean(s.axes),s.guidedAt,s.bridgeBy,s.sites.some(o=>o.west)].join('|')
   if(el.signature===signature&&el.day===d)return
   el.signature=signature
   if(el.day!==d||step){el.day=d;el.classList.remove('fold')}
@@ -29,5 +31,7 @@ export function drawDay(el,s,icon){
   const west=!!s.guidedAt&&d.day===1&&!s.bridgeBy&&!s.sites.some(o=>o.west)
   el.innerHTML=header+d.items.filter(o=>!o.skipped).map(o=>'<button data-find="'+o.who+'" class="request '+(o.done?'fulfilled':'')+'"><i>'+
     (o.done?'✓':o.slot?'◇':'◆')+'</i><span><b>'+o.who+'</b>　'+o.text+'</span></button>').join('')+
+    '<div class="dayActions">'+(mail?'<button data-step="river">'+icon('lantern')+'拆新信</button>':'')+
+    '<button data-step="wait" aria-pressed="'+waiting+'">'+(waiting?'■ 停止快进':'快进到下一件事 ▸▸')+'</button></div>'+
     (west?'<button class="goWest" data-step="west">'+icon('bridge')+'去看看西河断桥　›</button>':'')
 }

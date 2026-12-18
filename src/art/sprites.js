@@ -429,6 +429,18 @@ export const Art = (() => {
     oval(9,14,8,7,edge);oval(9,14,7,6,'#ead19d');rect(4,2,11,7,cream)
     box(3,7,13,2,oak);line(8,17,12,11,oak,2);dot(8,12,cut,2)
   })
+  sprite('lantern',24,26,()=>{
+    const ink='#4c2631',red='#b34131',gold='#ffc359'
+    oval(12,20,11,3,ink);oval(12,19,10,2,'#e27348')
+    box(4,5,16,15,ink);box(6,3,12,18,ink)
+    box(5,6,14,12,red);box(7,5,10,14,'#ff863e')
+    box(8,7,8,10,gold);box(10,8,4,8,'#fff5aa')
+    box(9,11,6,3,'#fffecc');box(6,6,1,11,gold);box(17,6,1,11,gold)
+    box(7,2,10,3,ink);box(8,3,8,1,gold);box(10,0,4,3,ink)
+    box(7,18,10,1,red);box(8,20,8,1,gold)
+    line(1,17,5,20,gold);line(22,17,18,20,gold)
+    box(7,24,10,1,gold)
+  })
   sprite('bell',24,42,()=>{
     line(11,0,11,10,edge,2);rect(9,6,6,5,cut)
     shape([[3,21],[5,16],[6,11],[9,8],[15,8],[18,11],[19,16],[21,21]],edge)

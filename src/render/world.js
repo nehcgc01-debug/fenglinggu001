@@ -196,6 +196,12 @@ function ring(x,y,w,h,col){
   }
   wind(c,sim,l,u,vw,vh,t)
   if(sim.mode==='story'){
+    for(let i=0;i<sim.letters.length;i++){
+      const y=round((i%2?1:-1)*(28+floor(i/2)*25)+2*Math.sin(t*2+i))
+      const x=round(sim.river(y)+(sim.letters[i].port?12:-12))
+      if(sim.letters[i].lit)box(x-8,y-10,16,12,'#ffdc6633')
+      drawImg('lantern',x,y,14,15)
+    }
     const scene=activeMoment(sim)
     for(const p of sim.people){
       if(!p.story)continue
