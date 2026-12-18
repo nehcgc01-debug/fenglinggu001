@@ -6,6 +6,7 @@ import { clamp } from './grid.js'
 
 export function request(s,p,kind,id=kind,content=wishes[kind]){
   if(p.wishes.some(w=>w.id===id))return
+  if(p.story)s.beats.push({t:s.t,type:'心愿',name:p.name+content.text})
   p.wishes.push({id,kind,t:s.t,icon:content.icon,text:content.text})
   s.event(content.icon,p.name+'许愿了 · '+content.text)
 }

@@ -1,4 +1,4 @@
-// One game unit is one second at 1×. All periods use simulation time.
+// Periods use simulation seconds. Story playback advances storyRate units per second at 1×.
 export const B = {
   heavyWinter:5,echoEngagement:18,returnDays:[8,10,12,14],echoLow:.35,echoHigh:.65,echoBonds:50,echoKeyWishes:3,personalBond:55,
   storyEvery:5, fogStep:36, duskBonus:200,craftBonus:148,helpBonus:94, materials:{bridge:[16,6],home:[18,8],camp:[5,2],fence:[3,0],mill:[16,12]},
@@ -9,7 +9,7 @@ export const B = {
   unlock:{bridge:0,rain:0,grow:4,camp:4,fence:4,home:8,mill:12},
   longWinter:6,severity:1.15,heatExtra:2,winterFood:3,winterWood:13.2,winterBonds:45,
   weights:{food:.35,wood:.25,homes:.2,bonds:.2},hold:.83,
-  day:480, step:.25, start:164, memoryLimit:30, undoLimit:50,
+  storyRate:2, nightRate:3, day:480, step:.25, start:164, memoryLimit:30, undoLimit:50,
   simultaneous:1,dryFields:5,answerGuard:1.25,
   faith:24, reward:4, wishInterval:60, wishWait:180,
   cost:{rain:3,grow:2,home:6,mill:5,fence:1,camp:3,bridge:3},

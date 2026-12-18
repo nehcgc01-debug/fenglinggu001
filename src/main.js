@@ -1,3 +1,4 @@
+import { playback,nightOf } from './sim/clock.js'
 import { roster } from './ui/roster.js'
 import { drawDay } from './ui/day.js'
 import { feedback } from './sim/support.js'
@@ -43,12 +44,14 @@ const canvas=$('#world'),c=canvas.getContext('2d',{alpha:false}),map=$('#map'),m
 
 const previous=new Map()
 let sim,ground,particles=[],visible=[];
+let manualNight=null
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
 let tools=sandboxTools,recipient,friend,place,taskChoice
 let atMenu=true,blueprint=false,explained=false
 function loadGame(data,seed=571,mode='sandbox'){
+  manualNight=null
   $('#daily').signature=null
   clearSpeech();previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
   tools=sim.mode==='story'?storyTools:sandboxTools
@@ -103,7 +106,8 @@ function toast(s){
   $('#toast').textContent=s;$('#toast').hidden=false;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,2150);
 }
-function setSpeed(n){
+function setSpeed(n,manual=false){
+  if(manual)manualNight=nightOf(sim.t)
   speed=n;if(n)lastSpeed=n;
   $('#pause').innerHTML=svg(n?'pause':'play');
   document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('chosen',+b.dataset.speed===n));
@@ -242,7 +246,7 @@ function showPanel(screen){
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
-      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('角色名册','roster')):'')+
+      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('角色名册','roster')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
       '<h3>文字与声音</h3>'+row(btn('日记与闲聊接口','narrative'),btn('回到主菜单','menu'))+
       '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
@@ -326,8 +330,8 @@ function handleAction(e){
     else toast('进度未能保存')
   }
   else if(action==='configure'){const msg=configure();panel.close();toast(msg)}
-  else if(action==='names'){
-    act({type:'setting',key:'names',value:sim.settings.names===false});showPanel('settings')
+  else if(action==='names'||action==='fastNight'){
+    act({type:'setting',key:action,value:sim.settings[action]===false});showPanel('settings')
   }
   else if(action==='free'||action==='survival'){
     act({type:'setting',key:action,value:!sim.settings[action]});options();showPanel('settings')
@@ -417,8 +421,8 @@ $('#settings').onclick=()=>showPanel('settings');
 $('#history').onclick=()=>showPanel('history');
 $('#resources').onclick=$('#village').onclick=()=>showPanel('village');
 $('#audio').onclick=toggleSound;
-$('#pause').onclick=()=>setSpeed(speed?0:lastSpeed);
-document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.speed));
+$('#pause').onclick=()=>setSpeed(speed?0:lastSpeed,true);
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.speed,true));
 $('#home').onclick=()=>{cx=cy=0;stopFollowing();z=1;resize();};
 $('#plus').onclick=()=>zoom(1.2);
 $('#undo').onclick=rewind;
@@ -566,7 +570,7 @@ window.addEventListener('keydown',e=>{
   if(panel.open)return;
   const code=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&code!=='z')return;
-  if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed);}
+  if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed,true);}
   else if(code==='escape'){if(selected)inspect(null);else setTool(0);}
   else if(shortcut(sim.mode==='story',code)>=0)setTool(shortcut(sim.mode==='story',code));
   else if(code==='h')$('#home').click();
@@ -594,7 +598,9 @@ function playScene(){
 function frame(now){
   const dt=clamp((now-last)/1000,0,.1);last=now;
   if(!panel.open){
-    let step=dt*speed;
+    const rate=playback(sim,speed,manualNight)
+    if($('#night').hidden!==(rate===speed))$('#night').hidden=rate===speed
+    let step=dt*rate*(sim.mode==='story'?B.storyRate:1);
     while(step>0){
       const d=Math.min(step,.1)
       if(sim.remainder+d+1e-10>=B.step){

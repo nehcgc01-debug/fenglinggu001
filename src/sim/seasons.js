@@ -45,6 +45,7 @@ export function dawn(s){
     }
     const ration=Math.min(S.reserve,Math.ceil(B.ration*s.people.length))
     S.reserve-=ration;S.food+=ration
+    if(s.mode==='story')s.beats.push({t:s.t,type:'长冬',name:'开仓取粮 '+ration})
     s.event('apple','开仓取粮 · '+ration+' 份')
   }
   for(let i=0;i<s.people.length;i+=B.housing){

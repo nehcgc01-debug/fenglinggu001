@@ -18,7 +18,7 @@ const [heavy,idle,pave,assist,,random]=groups
 const lines=['# 风铃谷结局分布','','每组 '+runs+' 局，种子 571 至 '+(570+runs)+'。不计阅读与暂停。','',
   '|策略|守望|远风|回响|撑过长冬|分钟|记忆|神力|村民回应|平均 E|平均 r|',row(Array(11).fill('---'))]
 for(const g of groups)lines.push(row([g[0].label,...rates(g),pct(ratio(g,r=>r.held)),
-  ...['minutes','found','powers','villagers','E','r'].map(k=>mean(g,k))]))
+  ...['playMinutes','found','powers','villagers','E','r'].map(k=>mean(g,k))]))
 const freq=(g,id)=>ratio(g,r=>r.ids.includes(id))
 const a=ids.filter(i=>freq(heavy,i)>=.5),b=ids.filter(i=>freq(pave,i)>=.5)
 const jaccard=a.filter(i=>b.includes(i)).length/Math.max(1,new Set([...a,...b]).size)
@@ -45,6 +45,7 @@ if(runs>=50){
   for(const g of [heavy,idle,pave])assert.ok(echo(g)<=.1)
   for(const id of ids)assert.ok(all.some(r=>r.ids.includes(id)),id)
   assert.ok(all.every(r=>r.minutes>=120&&r.minutes<=180))
+  assert.ok(all.every(r=>r.playMinutes>=60&&r.playMinutes<=90))
   assert.ok(echo(assist)>=.4)
   assert.ok(idle.every(r=>r.title!=='回响'&&!r.bridge)&&Number(mean(idle,'found'))<=12)
   assert.ok(pave.every(r=>!r.powers)&&jaccard<=.6)
