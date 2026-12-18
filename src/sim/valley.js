@@ -18,6 +18,7 @@ export class Valley {
     this.seed=seed;this.next=1;this.t=B.start;this.rain=0;this.people=[];this.objects=[];this.animals=[];this.log=[];
     this.store={food:35,wood:24,stone:12};this.goal='all';this.cooldown=0;this.arrival=0;
     this.ground=Array(W*H).fill('grass');this.edits={};
+    this.hearth={votes:[],favours:[],knots:[],visits:[],pending:null,shifts:{},total:{food:0,wood:0,wool:0,reserve:0,stone:0,faith:0}}
     this.inn={trips:[],plans:[]}
     this.letters=[];this.guideStep=0;this.guidedAt=null;this.beats=[];this.outing=null;this.moments=[];this.days=[];this.weather=null;this.firstAction=null;this.assists=[];this.sites=[];this.builds=[];this.dry=false;this.lastWater=this.t
     this.fragments=[];this.fired={};this.scenes=[];this.bridgeBy=null;this.result=null

@@ -1,7 +1,7 @@
 import {day} from '../sim/grid.js'
 import {playTitle} from '../art/title.js'
 
-const copy={draft:true,story:'重开风驿，送河灯，陪村民过冬',sandbox:'画下山河，看一座小村生长',
+const copy={draft:true,story:'围炉议事，替村民牵线，陪他们过冬',sandbox:'画下山河，看一座小村生长',
   recording:'试玩记录',title:'风铃谷',tagline:'风从山那边来'}
 function journey(mode,slots,latest,icon){
   const saved=slots[mode],story=mode==='story'

@@ -4,9 +4,21 @@
 
 ## 开始游戏
 
-[下载 M8《风驿重开》单文件试玩版](playtest/windvale-M8.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
+[下载 M9《炉边之约》单文件试玩版](playtest/windvale-M9.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
 
 在 GitHub 文件页点右上角的下载按钮。把保存的 HTML 发给朋友，用电脑浏览器打开即可。
+
+## 炉边之约
+
+一扇旧门，阿木想锯开做运柴橇，小禾想整个留下来晒麦。门上还刻着两个人小时候的身高。
+
+故事模式读完开场，点“今日风向”旁的“围炉”或按 F。先听三个人怎么说，再选一个提议查看影响。可以支持其中一人，也可以先点第三个提议，约两个人来火边谈谈。见面后点“火边小事”，还有一件旧物要托你拿主意。
+
+![围炉第一场，门板上的两道刻痕](docs/img/hearth-m9.png)
+
+五人共有十组交情。点“牵线”能看谁还在闹别扭，谁已经是搭档。议定的行当会出现在篝火附近，每个清晨送来物资。点“村志”可看总收成和搭档的互助次数，也能重读当时的话。七场议事依次开放，错过的可以在长冬结束前补上。
+
+[围炉分支与验证](docs/REVIEW-M9.md) · [围炉玩法决定](docs/DECISIONS.md#d34) · [保留的 M8 试玩版](playtest/windvale-M8.html)
 
 ## 风驿重开
 
@@ -42,4 +54,4 @@
 
 [设计](docs/DESIGN.md) · [决定与参数](docs/DECISIONS.md) · [验收记录](docs/REVIEW.md) · [M5 评审](docs/REVIEW-M5.md) · [M6 评审](docs/REVIEW-M6.md) · [M6.1 试玩改进](docs/REVIEW-M6.1.md) · [M7 河灯来信](docs/REVIEW-M7.md) · [朋友试玩指南](docs/PLAYTEST.md) · [结局分布](docs/endings-report.md) · [节奏报告](docs/pacing-report.md)
 
-修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js`、`endings.js`、`river.js` 和 `inn.js` 开始。河道布局在 `currents.js`。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。
+修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js`、`endings.js`、`river.js`、`inn.js` 和 `hearth.js` 开始。河道布局在 `currents.js`。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。

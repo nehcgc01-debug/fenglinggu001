@@ -1,3 +1,5 @@
+import {farewell,teamed,strained} from './hearth.js'
+import {pairs,afterwords} from '../content/hearth.js'
 import { innFarewell } from './inn.js'
 import { lastLetter } from './river.js'
 import { personal } from '../content/wishes.js'
@@ -43,11 +45,21 @@ export function finishStory(s){
     const p=s.people.find(x=>x.name===c.name)
     const ties=cast.reduce((n,q)=>n+(p.bonds[q.name]??0),0)/(cast.length-1)
     const by=s.fulfilled.find(w=>w.id===c.key)?.by
-    return personalEndings[c.name][by&&by!=='god'&&ties>=B.personalBond?0:1]
+    const entry=personalEndings[c.name][by&&by!=='god'&&ties>=B.personalBond?0:1]
+    const changes=pairs.slice(0,afterwords.length).flatMap(({id,pair})=>{
+      const i=pair.indexOf(c.name)
+      if(i<0)return []
+      if(strained(s,id))return [afterwords[id].apart[i]]
+      if(teamed(s,id))return [afterwords[id].close[i]]
+      return []
+    })
+    return changes.length?{...entry,text:entry.text+changes.join('')}:entry
   })
   s.result={...assessment,keys,title,epilogues,winterUses,found:s.fragments.length,powers:s.interventions.length,
     villagers:s.fulfilled.filter(w=>w.by!=='god').length}
   s.scenes.push(village[title],...epilogues)
+  const hearth=farewell(s)
+  if(hearth){s.result.hearth=hearth;s.scenes.push(hearth)}
   const inn=innFarewell(s)
   if(inn){
     s.result.inn=inn

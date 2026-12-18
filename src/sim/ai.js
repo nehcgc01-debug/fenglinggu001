@@ -1,3 +1,4 @@
+import {strained,pairId,teamed} from '../story/hearth.js'
 import { offerSites } from './sites.js'
 import { schedule } from '../story/engine.js'
 import { target,winter } from './seasons.js'
@@ -86,7 +87,13 @@ export function scoreOptions(s,p){
   if(r()<A.plantChance&&s.list('tree').length<A.trees&&s.list('tree').length+s.list('pine').length<A.forest)
     offer('plant',s.newSite('tree',p,r),0,A.plant,'补种一棵树','wood')
   let friend,nearest=A.chatDistance
-  for(const q of s.people)if(q!==p&&dist(p,q)<nearest){friend=q;nearest=dist(p,q)}
+  const social=p.story&&s.hearth.votes.length
+  for(const q of s.people)if(q!==p&&dist(p,q)<A.chatDistance){
+    const pair=social&&q.story?pairId(p.name,q.name):-1
+    if(pair!==-1&&strained(s,pair))continue
+    const rank=dist(p,q)*(pair!==-1&&teamed(s,pair) ? .3 : 1)
+    if(rank<nearest){friend=q;nearest=rank}
+  }
   if(friend&&r()<A.chatChance)offer('chat',friend,A.chat,0,'和'+friend.name+'聊聊近况','',B.chatTime)
   offer('walk',p,A.walk,0,'附近不忙，四处转转')
   return options.sort((a,b)=>Number(!!a.blocked)-Number(!!b.blocked)||b.score-a.score)
@@ -96,7 +103,7 @@ export function choose(s,p){
   s.decisions++
   for(const o of options){
     if(o.blocked)continue
-    const path=o.b===p?[]:route(s,p,o.b,o.job!=='outing',B.maxPath)
+    const path=o.b===p?[]:route(s,p,o.b,o.job!=='outing'&&o.job!=='fireside',o.job==='fireside'?Infinity:B.maxPath)
     if(!path){o.blocked=far;continue}
     if(o.job==='walk'){s.wander(p,62);p.wait+=B.walkTime}
     else{

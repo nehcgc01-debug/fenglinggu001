@@ -7,12 +7,14 @@ export const waitRate=24
 // so the player has a chance to act on the first change before time advances again.
 export function watchValley(s){
   const today=s.days.at(-1)
+  const visits=s.hearth.visits.length
   const begin=s.t,daylight=available(s),recap=today.recap
   const {beats,builds,fulfilled,moments}=s
   const wish=beats.length,sites=builds.length,done=fulfilled.length,meet=moments.length
   const pending=today.items.filter(o=>!o.done&&!o.skipped)
   return ()=>{
     if(s.scenes.length||s.result)return '风带来了一段往事'
+    if(s.hearth.visits.length>visits)return '篝火旁的两个人聊上了'
     if(s.days.at(-1)!==today)return '天亮了，看看今日风向'
     if(available(s)>daylight)return '河面上又亮起了一盏灯，有新信了'
     if(beats.length>wish)return beats.at(-1).type+' · '+beats.at(-1).name

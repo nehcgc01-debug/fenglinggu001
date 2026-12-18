@@ -1,3 +1,4 @@
+import {drawStalls} from '../art/hearth.js'
 import {drawInn} from '../art/inn.js'
 import {unlocked,nextBuild} from '../story/inn.js'
 import { activeMoment,attention,bubble,drawParticles } from '../ui/attention.js'
@@ -51,7 +52,7 @@ function shadow(c,o){
   }
   c.drawImage(img,round(x)-40,round(y)-25)
 }
-export function drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,speed=1,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen}){
+export function drawWorld({meetingView,previous,c,mc,sim,ground,cx,cy,vw,vh,selected,speed=1,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen}){
 function drawImg(id,x,y,w,h,flip=false){
   const img=Art[id];if(!img)return;
   w=round(w||img.width);h=round(h||img.height);
@@ -141,6 +142,7 @@ function ring(x,y,w,h,col){
   }
   ground.bridges(c);
   if(sim.mode==='story')drawInn(c,sim,nextBuild(sim)||unlocked(sim)>sim.inn.trips.length)
+  if(sim.hearth.votes.length)drawStalls(c,sim)
   // Interpolate walking sprites only. Hit tests return the original entity.
   const actors=[...sim.animals,...sim.people].map(a=>{
     const prev=previous.get(a.id),f=sim.remainder/B.step
@@ -205,16 +207,21 @@ function ring(x,y,w,h,col){
       if(sim.letters[i].lit)box(x-8,y-10,16,12,'#ffdc6633')
       drawImg('lantern',x,y,14,15)
     }
-    const scene=activeMoment(sim)
+    const scene=meetingView?null:activeMoment(sim)
     for(const p of sim.people){
-      if(!p.story)continue
+      if(!p.story||meetingView&&!meetingView.pair.includes(p.name))continue
       const x=round(p.x),y=round(p.y)
       c.save();c.textAlign='center';c.font='bold 10px sans-serif'
       if(sim.settings.names!==false){
         box(x-13,y-45,27,12,'#2e2123d9')
         c.fillStyle=p===selected?'#ffdc69':'#fff1cc';c.fillText(p.name,x,y-35)
       }
-      const i=scene?.pair.indexOf(p.name)??-1
+      c.restore()
+    }
+    if(scene)for(const p of sim.people){
+      const x=round(p.x),y=round(p.y)
+      c.save();c.textAlign='center';c.font='bold 10px sans-serif'
+      const i=scene.pair.indexOf(p.name)
       if(i>=0){
         const text=scene.lines[i],w=Math.ceil(c.measureText(text).width)+12
         const bx=clamp(x+(i?1:-1)*(w/2-6),l+w/2+2,l+vw-w/2-2),by=y-70-i*19
@@ -224,7 +231,7 @@ function ring(x,y,w,h,col){
       c.restore()
     }
   }
-  if(showThoughts){
+  if(showThoughts&&!meetingView&&!activeMoment(sim)?.invited){
     const rows=attention(sim)
     for(const p of sim.people){
       const m=bubble(sim,p,rows,speed,selected)
@@ -235,7 +242,7 @@ function ring(x,y,w,h,col){
     const img=Art[spriteOf(selected)];
     ring(selected.x,selected.y-img.height/2,round(img.width/2)+1,round(img.height/2)+1,'#ffef83');
   }
-  drawParticles(c,particles,speed,selected,drawImg,clamp)
+  if(!meetingView)drawParticles(c,particles,speed,selected,drawImg,clamp)
   if(mouse&&!dragging&&!panelOpen){
     if(tool!==0&&!['sun','rain','dream','whisper'].includes(mode)){
       const i=cell(mouse.x,mouse.y),x=X(i),y=Y(i);

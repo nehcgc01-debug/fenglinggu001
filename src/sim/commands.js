@@ -1,3 +1,4 @@
+import {decide,invitePair,settleFavour} from '../story/hearth.js'
 import { dispatch,rebuild } from '../story/inn.js'
 import { deliver } from '../story/river.js'
 import { cardItems } from '../story/intentions.js'
@@ -83,6 +84,9 @@ export class Commands{
   }
   execute(cmd,stroke){
     const s=this.sim,k=cmd.type,tx=new Delta(s)
+    if(k==='favour')return settleFavour(s,cmd,tx)
+    if(k==='vote')return decide(s,cmd,tx)
+    if(k==='introduce')return invitePair(s,cmd,tx)
     if(k==='expedition')return dispatch(s,cmd,tx)
     if(k==='rebuild')return rebuild(s,cmd,tx)
     if(k==='lantern')return deliver(s,cmd,tx)

@@ -1,3 +1,7 @@
+import { openHearth,openExchange } from './ui/hearth.js'
+import { hearthAt } from './art/hearth.js'
+import { strained,teamed } from './story/hearth.js'
+import { pairs } from './content/hearth.js'
 import { innBadge,openInn } from './ui/inn.js'
 import { isInn } from './art/inn.js'
 import { watchValley,waitRate } from './ui/next.js'
@@ -52,7 +56,7 @@ const recorder=localRecorder(),progress=browserProgress()
 const westX=(X(westBridge[0])+X(westBridge.at(-1)))/2,westY=Y(westBridge[0])
 const previous=new Map()
 let sim,ground,particles=[],visible=[];
-let watching=null,manualNight=null,pressTimer,readingBubble=false
+let meetingView=null,watching=null,manualNight=null,pressTimer,readingBubble=false
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
@@ -60,6 +64,7 @@ let tools=sandboxTools,recipient,friend,place,taskChoice
 let atMenu=true,blueprint=false,explained=false
 function loadGame(data,seed=571,mode='sandbox'){
   watching=null
+  meetingView=null
   manualNight=null
   $('#daily').signature=null
   clearSpeech();previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
@@ -103,17 +108,20 @@ function zoom(f,x=innerWidth/2,y=innerHeight/2){
   z=clamp(z*f,Math.max(.58,innerWidth*1.01/(2*MX*scale/z),innerHeight*1.01/(2*MY*scale/z)),2.4);
   resize();cx+=(w-vw)*(x/innerWidth-.5);cy+=(h-vh)*(y/innerHeight-.5);limitCamera();
 }
+function meetingRate(){
+  return watching?.fire&&sim.t-watching.start<20?4:waitRate
+}
 function render(){
   if(follow&&selected){
     cx=selected.x;cy=selected.y-10;
     if(innerWidth<=600)cy-=vh*.155;
     limitCamera();
   }
-  const rate=watching?waitRate:playback(sim,speed,manualNight)
+  const rate=watching?meetingRate():playback(sim,speed,manualNight)
   if(rate>=5&&!$('#speech').hidden)clearSpeech()
   updateWest()
   moveSpeech(sim,cx,cy,vw,vh)
-  visible=drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,speed:rate,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
+  visible=drawWorld({meetingView,previous,c,mc,sim,ground,cx,cy,vw,vh,selected,speed:rate,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
 }
 const keys=new Set(),pointers=new Map();
 let dragging=false,stroke=null,multi=0,toastTimer=0;
@@ -299,7 +307,9 @@ function updateDetail(){
     info.lastMemory=p.memory[0]
     const ties=Object.entries(p.bonds).sort((a,b)=>b[1]-a[1]).slice(0,4)
     const bio=p.story?cast.find(c=>c.name===p.name)?.bio:''
-    info.innerHTML=(bio?'<p>'+bio+'</p>':'')+inspector(sim,p)+'<h3>相处</h3><p>'+ties.map(([name,n])=>name+' '+n).join(' · ')+'</p>'+'<h3>最近的记忆</h3>'+p.memory.slice(0,5).map(m=>'<p>'+m.text+'</p>').join('')
+    const friends=p.story?pairs.filter(o=>o.pair.includes(p.name)&&(strained(sim,o.id)||teamed(sim,o.id))).map(o=>
+      btn((strained(sim,o.id)?'心结':'搭档')+' · '+o.pair.find(n=>n!==p.name)+'　›','social-'+o.id)):[]
+    info.innerHTML=(friends.length?row(...friends):'')+(bio?'<p>'+bio+'</p>':'')+inspector(sim,p)+'<h3>相处</h3><p>'+ties.map(([name,n])=>name+' '+n).join(' · ')+'</p>'+'<h3>最近的记忆</h3>'+p.memory.slice(0,5).map(m=>'<p>'+m.text+'</p>').join('')
   }else{
     const desc={
       wheat:'成熟后村民可以收割，每次收获 4 份食物。',bush:'果实成熟后可采集 2 份食物。',
@@ -317,6 +327,29 @@ function updateDetail(){
 function showPanel(screen,tab){
   if(!panel.open||panel.dataset.screen!==screen)recorder.panel(screen)
   panel.dataset.screen=screen
+  if(screen==='hearth'&&sim.mode==='story'){
+    keys.clear()
+    openHearth({panel,s:sim,tab,act,save,chime,icon,watch(){
+      const request=sim.hearth.pending
+      panel.close()
+      inspect(null);setTool(0)
+      cx=0;cy=-vh*.1;limitCamera()
+      clearSpeech()
+      watching=()=>{
+        if(sim.result)return '长冬已过'
+        if(sim.hearth.pending===request)return sim.scenes.length?'有人带来了往事':null
+        save()
+        const latest=sim.hearth.visits.at(-1)
+        if(latest?.t!==sim.t)return '没能碰面，今天还能重约'
+        meetingView=latest
+        return '在火边相见了'
+      }
+      watching.fire=true
+      watching.start=sim.t
+      updateHUD()
+    }})
+    return
+  }
   if(screen==='inn'&&sim.mode==='story'){
     keys.clear()
     openInn({panel,s:sim,act,save,icon,chime})
@@ -328,11 +361,11 @@ function showPanel(screen,tab){
     return
   }
   let html='';
-  if(screen==='roster')html=heading('people','山谷里的五个人')+roster(sim)
+  if(screen==='roster')html=heading('people','山谷里的五个人')+row(btn('围炉 · 牵线和心结','social',true))+roster(sim)
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
-      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster'),btn('风的记忆','journal'),btn('河灯来信','river'),btn('风驿驮队','inn')):'')+
+      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster'),btn('风的记忆','journal'),btn('河灯来信','river'),btn('风驿驮队','inn'),btn('炉边之约','hearth')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
       '<h3>试玩记录</h3>'+row(btn('试玩记录 · '+(recorder.enabled?'开':'关'),'record',recorder.enabled),btn('导出 JSON','exportLog'),btn('清空并关闭','clearLog'))+
       '<p class="privacy">'+(recorder.data.sessions.length?'已记录 '+recorder.data.sessions.length+' 段。':'')+(recorder.temporary?'浏览器禁止存储，请在关闭前导出。':'只存于本机，不会上传。')+'记录操作时间、面板、速度、空档、意图和记忆。</p>'+
@@ -359,6 +392,7 @@ function showPanel(screen,tab){
   }
   if(screen==='help'&&sim.mode==='story'){
     html=heading('bell','风的力量')+storyTools.map(([name,id,,tip])=>'<p><b>'+name+'</b>　'+tip+'</p>').join('')+
+      '<h3>炉边之约</h3><p>点今日风向旁的围炉或按 F。议事会决定村里的新行当和人情。每天可为一对村民牵线，等他们真的在火旁见面就能交心、解开心结，也可能提前听见下文。搭档每天第一次采收、磨粉、装箱、浇水或补屋时，额外带回一份出产。每对村民还有一件火边小事，能决定把东西留给村里，还是送给另一位邻居。村志能重听对白、查看收获。</p>'+
       '<h3>风驿驮队</h3><p>点风驿或按 J，选一位带队人，点货物装车。口粮、取暖、修补旁的数字是已有量与需要量。只要一站备齐就能出发。单送一站，基础回礼多五成，零头舍去。同时满足两站能获得两份基础回礼和额外信仰。收过河灯的带队人专长会增强。第 1、3、5 趟回程后可以改建，方案在本局保留。</p>'+
       '<h3>河灯来信</h3><p>点河灯或按 L。旋转风向标把信送到一个渡口，沿途可拾取萤火。每天清晨解锁一封，漏掉的信可以在长冬结束前补送。信匣里能重读回信。</p>'+
       '<h3>等一等</h3><p>引导结束后，可从今日风向快进到下一个事件。再次点击可提前停止，恢复先前的速度。</p>'+
@@ -414,6 +448,9 @@ function handleAction(e){
   const b=e.target.closest('[data-action]');if(!b)return;
   const action=b.dataset.action;
   if(action==='close'){if(panel.open)panel.close();else inspect(null);}
+  else if(action==='favour')showPanel('hearth','favour')
+  else if(action==='social')showPanel('hearth','pair')
+  else if(action.startsWith('social-'))showPanel('hearth',+action.slice(7))
   else if(action.startsWith('letter-'))showPanel('river',Number(action.slice(7)))
   else if(action==='respond'&&selected?.story)respondTo(selected)
   else if(action==='menu'){
@@ -529,6 +566,7 @@ $('#daily').onclick=e=>{
     watching=watching?null:watchValley(sim)
     updateHUD()
   }
+  else if(button.dataset.step==='hearth')showPanel('hearth')
   else if(button.dataset.step==='river')showPanel('river')
   else if(button.dataset.step==='west'){inspect(null);setTool(0);focusWest();showPanel('journal')}
   else if(button.dataset.step==='skipAll')act({type:'setting',key:'guide',value:false})
@@ -634,7 +672,7 @@ function hover(e){
   const hint=$('#hint');
   mouse=e.pointerType==='touch'?null:worldPoint(e);
   const msg=wishAt(e),obj=msg?.actor||(mouse&&tool===0&&!dragging&&hit(mouse));
-  if(!obj&&mouse&&!dragging&&!tool&&sim.mode==='story'&&isInn(mouse)){
+  if(!obj&&mouse&&!dragging&&!tool&&sim.mode==='story'&&(isInn(mouse)||hearthAt(sim,mouse))){
     canvas.style.cursor='pointer';hint.hidden=true;return
   }
   canvas.style.cursor=dragging?'grabbing':obj?'pointer':'';
@@ -689,6 +727,7 @@ function release(e){
       else{
         const pt=worldPoint(e),picked=wishAt(e)?.actor??hit(pt)
         if(!picked&&sim.mode==='story'&&isInn(pt))showPanel('inn')
+        else if(!picked&&sim.mode==='story'&&hearthAt(sim,pt))showPanel('hearth','log')
         else inspect(picked??null)
       }
     }
@@ -752,6 +791,7 @@ window.addEventListener('keydown',e=>{
   if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed,true);}
   else if(code==='escape'){if(selected)inspect(null);else setTool(0);}
   else if(shortcut(sim.mode==='story',code)>=0)setTool(shortcut(sim.mode==='story',code));
+  else if(code==='f'&&sim.mode==='story'&&!e.repeat)showPanel('hearth');
   else if(code==='j'&&sim.mode==='story'&&!e.repeat)showPanel('inn');
   else if(code==='l'&&sim.mode==='story'&&!e.repeat)showPanel('river');
   else if(code==='h')$('#home').click();
@@ -794,7 +834,17 @@ function playScene(){
 function frame(now){
   const dt=clamp((now-last)/1000,0,.1);last=now;
   if(!panel.open){
-    const rate=watching?waitRate:playback(sim,speed,manualNight)
+    document.body.classList.toggle('attending',!!watching?.fire)
+    if(meetingView&&!sim.scenes.length&&!sim.result){
+      render()
+      recorder.panel('exchange')
+      openExchange(panel,sim,meetingView)
+      meetingView=null
+      chime(784,.04,.9)
+    }
+  }
+  if(!panel.open){
+    const rate=watching?meetingRate():playback(sim,speed,manualNight)
     recorder.speed(rate,'auto')
     $('#night').hidden=!!watching||rate===speed
     let step=dt*rate*(sim.mode==='story'?B.storyRate:1);
@@ -811,7 +861,7 @@ function frame(now){
         if(news){
           watching=null
           updateHUD()
-          if(!sim.scenes.length)toast(news)
+          if(!meetingView&&!sim.scenes.length)toast(news)
           break
         }
       }

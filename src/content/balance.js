@@ -1,5 +1,6 @@
 // Periods use simulation seconds. Story playback advances storyRate units per second at 1×.
 export const B = {
+  hearth:{keep:12,send:8,trust:40,support:20,split:12,together:16,visit:16,repair:24,shift:2,advance:4,wait:68,priority:310,timeout:200},
   inn:{singleFactor:1.5,dualReward:2,extra:8,stock:12,joy:5},
   river:{gift:{wood:8,food:12,reserve:8,stone:5,faith:4},light:2,bond:8},
   heavyWinter:5,echoEngagement:18,returnDays:[8,10,12,14],echoLow:.35,echoHigh:.65,echoBonds:50,echoKeyWishes:3,personalBond:55,

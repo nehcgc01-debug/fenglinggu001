@@ -1,3 +1,4 @@
+import {offerMeeting,gatherPair,harvestHearth} from './hearth.js'
 import { invite,meet } from './moments.js'
 import { publish,checkDay,noteTask } from './intentions.js'
 import { everyday } from '../content/lines.js'
@@ -71,7 +72,9 @@ export function tickStory(s){
       if(p.whisper?.until<=s.t)delete p.whisper
     }
     publish(s)
+    harvestHearth(s)
   }
+  gatherPair(s)
   meet(s)
   checkDay(s)
   if(s.firstAction==null)return
@@ -79,7 +82,7 @@ export function tickStory(s){
   for(const item of storylets)trigger(s,item,q)
 }
 export function schedule(s,p,offer){
-  if(p.story)invite(s,p,offer)
+  if(p.story){invite(s,p,offer);offerMeeting(s,p,offer)}
   const hour=s.t%B.day/20
   if(p.whisper&&p.metAt!==p.whisper.until){
     const {friend,place}=p.whisper

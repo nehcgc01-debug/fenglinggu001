@@ -10,8 +10,8 @@ import { portrait } from '../art/portraits.js'
 
 const face=(name,mood)=>'<img class="face" alt="" src="'+portrait(name,mood)+'">'
 function valleyPage(s,icon,btn,row){
-  if(s.result)return summary(s.result)+book([village[s.result.title],...s.result.epilogues,...(s.result.inn?[s.result.inn]:[]),...(s.result.letter?[s.result.letter]:[])])+
-    row(btn('河灯信匣','river'),btn('风驿记录','inn'))+row(btn('回到主菜单','menu'),btn('看看山谷','close',true))
+  if(s.result)return summary(s.result)+book([village[s.result.title],...s.result.epilogues,...(s.result.hearth?[s.result.hearth]:[]),...(s.result.inn?[s.result.inn]:[]),...(s.result.letter?[s.result.letter]:[])])+
+    row(btn('河灯信匣','river'),btn('风驿记录','inn'),btn('炉边村志','hearth'))+row(btn('回到主菜单','menu'),btn('看看山谷','close',true))
   const {state,message,site}=bridgeStatus(s)
   const [wood,stone]=B.materials.bridge
   const wants=s.people.flatMap(p=>p.wishes.map(w=>'<button class="wishRow" data-action="see-'+p.id+'">'+
@@ -21,7 +21,7 @@ function valleyPage(s,icon,btn,row){
     row(btn('去桥边','west'),...(site?[btn(site.assigned?'已指定材料':'指定材料','reserveWest',site.assigned)]:
       state==='broken'?[btn('选木桥蓝图','planWest',true)]:[]))+'</section>'+
     '<h3>还在等待的愿望</h3>'+(wants.join('')||'<p>'+journalCopy.quiet+'</p>')+
-    '<h3>越冬</h3><p>'+journalCopy.winter+'</p>'+row(btn('河灯来信　'+s.letters.length+' / '+letters.length,'river'),btn('风驿　'+s.inn.trips.length+' / 9','inn'))
+    '<h3>越冬</h3><p>'+journalCopy.winter+'</p>'+row(btn('河灯来信　'+s.letters.length+' / '+letters.length,'river'),btn('风驿　'+s.inn.trips.length+' / 9','inn'))+row(btn('围炉议事　'+s.hearth.votes.length+' / 7','hearth'))
 }
 function collection(s){
   return cast.map(({name})=>{

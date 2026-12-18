@@ -1,3 +1,4 @@
+import {exchange} from '../story/hearth.js'
 import { day } from '../sim/grid.js'
 import { moments } from '../content/moments.js'
 import { B } from '../content/balance.js'
@@ -30,8 +31,10 @@ export function routine(speed,selected,id){
   return speed<5&&(speed<=2||selected&&selected.id===id)
 }
 export function activeMoment(s){
+  const fireside=s.hearth?.visits.at(-1)
+  if(fireside&&s.t-fireside.t<B.exchange)return fireside
   const last=s.moments.at(-1)
-  return last&&s.t-last.t<B.exchange?moments[last.id]:null
+  return last&&s.t-last.t<B.exchange?exchange(s,moments[last.id]):null
 }
 export function bubble(s,p,rows,speed,selected){
   if(p===selected||activeMoment(s)?.pair.includes(p.name))return
