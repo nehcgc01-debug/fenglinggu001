@@ -7,6 +7,8 @@ import { plan } from './sites.js'
 import { mark,respond,tasks } from './support.js'
 import { fulfill } from './wishes.js'
 
+export const forbidden=['grass','road','sand','water','tree','pine','wheat','bush','rock','person','sheep','chicken','rabbit','erase','sun','goal']
+const nextDawn=s=>(Math.floor(s.t/B.day)+1)*B.day+B.sunrise
 const terrain=['grass','sand','road','water','bridge']
 const place=['tree','pine','bush','wheat','rock','person','sheep','chicken','rabbit','home','mill','camp','fence']
 const targets=['all','food','wood','stone','build']
@@ -77,6 +79,7 @@ export class Commands{
   }
   execute(cmd,stroke){
     const s=this.sim,k=cmd.type,tx=new Delta(s)
+    if(s.mode==='story'&&forbidden.includes(k))return {ok:false,error:'这件事留给沙盒里的风吧'}
     const last=this.history.at(-1)
     const group=stroke&&last?.stroke===stroke?last:{stroke,deltas:[],t:s.t}
     // Reading a scene is reversible but doesn't consume a terrain undo slot.
@@ -90,7 +93,15 @@ export class Commands{
     const fail=error=>({ok:false,error})
     if(s.mode==='story'&&s.earned<(B.unlock[k]??0))return fail('再收集一些信仰，就能使用这份力量')
     if(charged&&cost>s.faith)return fail('信仰还不够，先听听大家的心愿吧')
-    if(k==='blueprint'){
+    if(k==='whisper'&&s.mode==='story'){
+      const pair=[cmd.id,cmd.friend].map(id=>s.people.find(p=>p.id===id))
+      if(!pair[0]||!pair[1]||pair[0]===pair[1]||!['河边','篝火','磨坊'].includes(cmd.place))return fail('请选两位不同的村民和一处相约的地方')
+      for(const [i,p] of pair.entries()){
+        tx.set(p,'whisper',{friend:pair[1-i].name,place:cmd.place,until:nextDawn(s)})
+        mark(s,tx,{who:p.name,task:'visit',friend:pair[1-i].name,place:cmd.place})
+      }
+      s.event('bell','风捎去了相约的口信',s.t,tx)
+    }else if(k==='blueprint'){
       if(!plan(s,cmd,tx))return fail('这里放不下蓝图')
       tx.cells.add(cmd.cell)
     }else if(k==='allocate'){
@@ -98,13 +109,14 @@ export class Commands{
       if(!site)return fail('找不到工地')
       tx.set(site,'assigned',true)
       mark(s,tx,{site:site.id})
-    }else if(k==='priority'||k==='goal'){
-      if(!targets.includes(cmd.value)&&!(s.mode==='story'&&k==='priority'&&Object.values(tasks).includes(cmd.value)))return fail('没有这项任务')
+    }else if(k==='priority'||k==='goal'||k==='dream'&&s.mode==='story'){
+      if(!targets.includes(cmd.value)&&!(s.mode==='story'&&k!=='goal'&&Object.values(tasks).includes(cmd.value)))return fail('没有这项任务')
       const p=s.people.find(q=>q.id===cmd.id)
-      if(k==='priority'&&!p)return fail('村民已离开')
+      if(k!=='goal'&&!p)return fail('村民已离开')
       if(k==='goal')tx.set(s,'goal',cmd.value)
       else {
         tx.set(p,'priority',cmd.value)
+        if(s.mode==='story')tx.set(p,'dream',{value:cmd.value,until:nextDawn(s)})
         mark(s,tx,{who:p.name,task:cmd.value})
       }
       s.event('people',(k==='goal'?'全村':p.name)+'的安排 · '+labels[cmd.value],s.t,tx)
@@ -120,6 +132,7 @@ export class Commands{
       if(span&&(k==='bridge'||k==='erase'))for(const i of westBridge)cells.add(i)
       for(const i of cells){
         if(!Number.isInteger(i)||i<0||i>=W*H)continue
+        if(k==='bridge'&&s.mode==='story'&&!['water','broken'].includes(s.ground[i]))continue
         if(fog(s,i)||s.mode==='story'&&westBridge.includes(i)&&!['bridge','erase'].includes(k))continue
         const x=X(i),y=Y(i)
         if(place.includes(k)){

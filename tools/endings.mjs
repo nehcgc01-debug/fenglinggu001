@@ -9,9 +9,10 @@ import {batch,row,outcomes,rates,echo,mean,ratio,pct} from './batch.mjs'
 const {values}=parseArgs({options:{runs:{type:'string',default:'50'}}})
 const runs=Number(values.runs)
 assert.ok(Number.isSafeInteger(runs)&&runs>0)
-const strategies=[...core,'跟随意图']
+const strategies=[...core,'跟随意图','协助无风语']
 const ids=storylets.filter(x=>!x.short).map(x=>x.id)
 const all=await batch(strategies.map(label=>({label})),runs)
+if(process.env.WINDVALE_SAMPLE)writeFileSync(process.env.WINDVALE_SAMPLE,JSON.stringify(all))
 const groups=strategies.map(k=>all.filter(r=>r.label===k))
 const [heavy,idle,pave,assist,,random]=groups
 const lines=['# 风铃谷结局分布','','每组 '+runs+' 局，种子 571 至 '+(570+runs)+'。不计阅读与暂停。','',
@@ -31,6 +32,9 @@ const followers=groups[6]
 const total=followers.reduce((v,g)=>v+g.intents,0),done=followers.reduce((v,g)=>v+g.done,0)
 const extra=Number(mean(followers,'found'))-Number(mean(idle,'found'))
 lines.push('','跟随意图完成 '+done+'/'+total+' ('+pct(done/total)+')，比完全不管多 '+extra.toFixed(2)+' 片。')
+const pairs=storylets.filter(o=>!o.short&&o.requires.includes('together'))
+const gains=pairs.map(({id})=>freq(assist,id)-freq(groups[7],id))
+lines.push('','风语提升（百分点） '+pairs.map(({id},i)=>id+' '+Math.round(gains[i]*100)).join('、'))
 const md=lines.join('\n')+'\n'
 console.log(md)
 if(runs>=50){
@@ -44,5 +48,6 @@ if(runs>=50){
   assert.ok(all.every(r=>!r.first||r.first>=r.action))
   assert.ok(echo(parts[0])>=.5&&echo(parts[1])<=.05)
   assert.ok(done/total>=.8&&extra>=6)
+  assert.ok(gains.every(g=>g>=.3))
   writeFileSync('docs/endings-report.md',md)
 }

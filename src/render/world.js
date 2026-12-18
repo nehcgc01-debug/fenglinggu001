@@ -196,10 +196,10 @@ function ring(x,y,w,h,col){
   }
   c.globalAlpha=1;
   if(mouse&&!dragging&&!panelOpen){
-    if(tool!==0&&mode!=='sun'&&mode!=='rain'){
+    if(tool!==0&&!['sun','rain','dream','whisper'].includes(mode)){
       const i=cell(mouse.x,mouse.y),x=X(i),y=Y(i);
       const size=paintable()?8*brush:widthInTiles(mode)?24:8;
-      const ok=!fog(sim,i)&&(sim.ground[i]!=='broken'||mode==='bridge')&&(paintable()||sim.valid(mode,x,y));
+      const ok=!fog(sim,i)&&(sim.ground[i]!=='broken'||mode==='bridge')&&(mode==='bridge'&&sim.mode==='story'?['broken','water'].includes(sim.ground[i]):paintable()||sim.valid(mode,x,y));
       box(x-size,y-size,2*size,2*size,ok?'#fff9ac55':'#ff5d505f');
       ring(x,y,size,size,ok?'#fff9b9':'#ff6555');
       if(!paintable()){c.globalAlpha=.64;drawImg(pictures[mode],x,y);c.globalAlpha=1;}

@@ -19,6 +19,9 @@ export function scoreOptions(s,p){
   function offer(job,b,need,resource,reason,kind='',time=A.workTime,blocked='',story=0,worksite){
     const boost=p.story?.boost
     if(boost?.job===job&&boost.until>s.t){story+=boost.amount;reason=boost.reason??reason}
+    if(p.dream&&p.dream.value!=='all'&&(kind===goal||goal===job||goal==='grind'&&job==='reap')){
+      story+=B.dreamBonus;reason='托梦 · '+reason
+    }
     const preference=kind===goal?B.priority:0
     if(preference&&!story)reason=(p.priority==='all'?'全村一起努力 · ':'记得你的安排 · ')+reason
     const parts={need,resource,distance:b?-Math.round(dist(p,b)*B.distance):0,preference,

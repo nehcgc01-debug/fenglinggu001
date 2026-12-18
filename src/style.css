@@ -284,3 +284,7 @@ body:has(.start) #hud{visibility:hidden}
   body:has(#detail:not([hidden])) #daily,body.paint #daily{display:none}
 }
 @media(max-height:570px){#daily{top:80px;max-height:37dvh;overflow:auto}}
+#options select{color:var(--cream);font:600 14px var(--body);background:#523828;border:1px solid #a67749;padding:7px;border-radius:6px;max-width:22vw}
+.story #tools button{width:clamp(42px,11vw,73px)}
+#journal img{transform-origin:50% 5%;transition:transform .8s}
+@media(max-width:600px){#options select{padding:4px;font-size:12px}.story #tools button{width:11.7vw}}

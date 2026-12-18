@@ -64,7 +64,13 @@ export function tickStory(s){
   if(s.t>=B.day*(B.seasonDays*3+B.longWinter)){finishStory(s);return}
   if(s.t===3*B.seasonDays*B.day)s.scenes.push(script.snow)
   if(s.t%B.day===0)askPersonal(s)
-  if(s.t%B.day===B.sunrise)publish(s)
+  if(s.t%B.day===B.sunrise){
+    for(const p of s.people){
+      if(p.dream?.until<=s.t){delete p.dream;p.priority='all'}
+      if(p.whisper?.until<=s.t)delete p.whisper
+    }
+    publish(s)
+  }
   checkDay(s)
   if(s.firstAction==null)return
   const q=query(s)
@@ -72,6 +78,12 @@ export function tickStory(s){
 }
 export function schedule(s,p,offer){
   const hour=s.t%B.day/20
+  if(p.whisper&&p.metAt!==p.whisper.until){
+    const {friend,place}=p.whisper
+    const at=place==='河边'?bank:s.list(place==='篝火'?'camp':'mill')[0]
+    const early=hour<B.ai.visitStart||hour>=B.ai.visitEnd
+    offer('rendezvous',at,0,0,'风语 · 想和'+friend+'在'+place+'相见。','',B.meetTime,early?'等到傍晚':'',B.whisperBonus)
+  }
   if(p.name==='小禾'&&p.priority!=='visit'&&hour>=B.ai.visitStart&&hour<B.ai.visitEnd&&p.story.lastVisit!==day(s.t)){
     offer('visit',bank,B.ai.visit,0,'她总在这个时候去河边……','',B.ai.visitTime,'',B.duskBonus)
   }
@@ -92,6 +104,13 @@ export function schedule(s,p,offer){
   }
 }
 export function storyWork(s,p){
+  if(p.job==='rendezvous'&&p.whisper){
+    p.metAt=p.whisper.until
+    if(p.whisper.place==='河边'){
+      if(p.story)p.story.lastVisit=day(s.t)
+      fulfill(s,'visit',p.name,null,p)
+    }
+  }
   if(p.job==='visit'&&p.story){
     p.story.visits++;p.story.lastVisit=day(s.t)
     fulfill(s,'visit',p.name,null,p)

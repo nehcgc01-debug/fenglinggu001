@@ -27,7 +27,7 @@ export function query(s){
     fulfilledBy:(id,route,by)=>s.fulfilled.some(w=>w.id===id&&(!route||w.route===route)&&(!by||w.by===by)),
     weather:value=>value===(s.rain?'雨':'晴'),
     together:(a,b,area)=>[a,b].every(name=>region(name).includes(area))&&
-      s.assists.some(o=>o.task==='visit'&&[a,b].includes(o.who)&&s.t-o.t<=B.assistWindow),
+      s.assists.some(o=>o.task==='visit'&&o.place===area&&[a,b].includes(o.who)&&[a,b].includes(o.friend)&&s.t-o.t<=B.assistWindow),
     facility:k=>s.list(k).length>0,
     place:(who,area,when)=>region(who).includes(area)&&
       (!when||when==='dusk'&&s.t%B.day/20>=B.ai.visitStart&&s.t%B.day/20<B.ai.visitEnd+1),

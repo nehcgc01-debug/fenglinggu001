@@ -13,15 +13,19 @@ function miracle(v,act,kind){
   const cell=type==='bridge'?v.bridge:type==='grow'?v.crops.find(o=>o.growth<C.cropCutoff)?.cell:v.vacant(type)
   return cell>=0&&act({type,cell})
 }
-function pave(v,act,p,kind,alone=false){
+function pave(v,act,p,kind,alone=false,friend=null,quiet=false){
   if(['bridge','camp','home','mill'].includes(kind)&&!v.sites.some(o=>o.kind===kind)){
     const cell=kind==='bridge'?v.bridge:v.vacant(kind)
     if(cell>=0)act({type:'blueprint',kind,cell})
   }
   const value=({bridge:'build',food:'food',rain:'tend',home:'build'})[kind]??kind
-  if(value==='visit'&&!alone)for(const q of v.people.filter(q=>q.name==='南风'))
-    act({type:'priority',id:q.id,value})
-  act({type:'priority',id:p.id,value})
+  if(value==='visit'&&!alone){
+    const name=friend??({'小禾':'南风','阿木':'小禾','月白':'白露','白露':'月白'})[p.name]
+    const q=v.people.find(q=>q.name===name)
+    if(q&&!quiet)act({type:'whisper',id:p.id,friend:q.id,place:'河边'})
+    return
+  }
+  act({type:'dream',id:p.id,value})
 }
 function follow(seed){
   const draw=stream(seed^C.intentionSeed),seen=new Set()
@@ -33,15 +37,16 @@ function follow(seed){
       const key=o.day+o.who+o.text
       if(seen.has(key))continue
       const p=v.people.find(q=>q.name===o.who)
-      if(o.friend)act({type:'priority',id:v.people.find(q=>q.name===o.friend).id,value:'visit'})
       if(!o.friend&&draw()<.5&&miracle(v,act,o.kind)){seen.add(key);continue}
-      pave(v,act,p,o.kind,true)
+      pave(v,act,p,o.kind,!o.friend,o.friend)
       seen.add(key)
     }
   }
 }
 export function player(label,seed,scale=1){
   if(label==='跟随意图')return follow(seed)
+  const quiet=label==='协助无风语'
+  if(quiet)label='协助型'
   const draw=stream(seed),chance=draw(),attention=C.attentionMin+(1-C.attentionMin)*draw()
   const focus=new Map(),handled=new Set()
   const interval=({重度神迹:C.heavyInterval,偏爱小禾:C.favorInterval,全铺路:C.paveInterval,
@@ -63,7 +68,7 @@ export function player(label,seed,scale=1){
         if(label==='重度神迹')continue
         if(label==='偏爱小禾'&&v.t<powerAt)continue
         if(label==='偏爱小禾')powerAt=v.t+interval
-        pave(v,act,p,w.kind,label==='偏爱小禾')
+        pave(v,act,p,w.kind,label==='偏爱小禾',null,quiet)
         handled.add(key)
       }
     }

@@ -22,7 +22,7 @@ it('gives all strategies only public information and independent randomness',()=
     const sample=()=>{const logs=[];player(label,571)(v,c=>logs.push(c));return logs}
     expect(sample()).toEqual(sample())
     if(label==='完全不管')expect(sample()).toEqual([])
-    if(label==='全铺路')expect(sample().every(c=>['priority','blueprint','allocate'].includes(c.type))).toBe(true)
+    if(label==='全铺路')expect(sample().every(c=>['priority','blueprint','allocate','dream','whisper'].includes(c.type))).toBe(true)
   }
   expect(s.random.state()).toBe(seed)
 })

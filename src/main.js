@@ -20,7 +20,7 @@ import { Art } from './art/sprites.js'
 import { Valley } from './sim/valley.js'
 import { Ground } from './render/ground.js'
 import { drawWorld, spriteOf } from './render/world.js'
-import { tools } from './ui/tools.js'
+import { tools as sandboxTools, storyTools,shortcut,offerForm } from './ui/tools.js'
 import { resources, entry } from './ui/hud.js'
 import { task, portraits, meter } from './ui/panels.js'
 'use strict';
@@ -45,10 +45,16 @@ let sim,ground,particles=[],visible=[];
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
+let tools=sandboxTools,recipient,friend,place,taskChoice
 let atMenu=true,blueprint=false,explained=false
 function loadGame(data,seed=571,mode='sandbox'){
   $('#daily').signature=null
   clearSpeech();previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
+  tools=sim.mode==='story'?storyTools:sandboxTools
+  document.body.classList.toggle('story',sim.mode==='story')
+  recipient=sim.people.find(p=>p.name==='阿木')?.id??sim.people[0]?.id
+  friend=sim.people[0]?.id;place='河边';taskChoice='build'
+  makeTools()
   sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
   sim.redraw=cells=>ground.refresh(cells);
   sim.onChoose=p=>{
@@ -100,11 +106,17 @@ function setSpeed(n){
   $('#pause').innerHTML=svg(n?'pause':'play');
   document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('chosen',+b.dataset.speed===n));
 }
-function paintable(){return !blueprint&& ['grass','water','sand','road','bridge','erase','grow'].includes(mode);}
+function paintable(){return !(sim.mode==='story'&&mode==='bridge')&&!blueprint&& ['grass','water','sand','road','bridge','erase','grow'].includes(mode);}
 function setTool(n){
-  tool=n;brush=1;blueprint=false;
-  if(n===6&&!explained){toast(feedback.plan.text);explained=true}
+  if(!tools[n])return
+  tool=n;brush=1;blueprint=sim.mode==='story'&&n===4;
+  if(sim.mode==='story'&&selected?.k==='person')recipient=selected.id
+  if((sim.mode==='story'?[3,4].includes(n):n===6)&&!explained){toast(feedback.plan.text);explained=true}
   mode=tools[n][2][0];
+  if(sim.mode==='story'&&mode==='rain'){
+    act({type:'rain'})
+    return setTool(0)
+  }
   document.body.classList.toggle('paint',!!n);
   canvas.classList.toggle('edit',!!n);
   $('#hint').hidden=true;
@@ -115,9 +127,14 @@ function setTool(n){
 function options(){
   const el=$('#options'),items=tools[tool][2];
   el.dataset.unlocked=sim.earned
+  if(['dream','whisper'].includes(mode)){
+    el.hidden=false
+    el.innerHTML=offerForm(sim,mode,recipient,friend,place,taskChoice,labels)
+    return
+  }
   el.hidden=items.length<2&&!paintable();
   let html=items.length>1?items.map(k=>'<button data-mode="'+k+'" class="'+(mode===k?'active':'')+'">'+icon(pictures[k])+labels[k]+(blueprint?'':sim.mode==='story'&&sim.earned<B.unlock[k]?' · 待解锁':price(sim,k)?' · '+price(sim,k):'')+'</button>').join(''):'';
-  if(tool===6)html='<button data-plan="no" class="'+(!blueprint?'active':'')+'">直接放置 · 神迹耗信仰</button><button data-plan="yes" class="'+(blueprint?'active':'')+'">放置蓝图 · 铺路免费</button>'+html
+  if(sim.mode==='sandbox'&&tool===6)html='<button data-plan="no" class="'+(!blueprint?'active':'')+'">直接放置 · 神迹耗信仰</button><button data-plan="yes" class="'+(blueprint?'active':'')+'">放置蓝图 · 铺路免费</button>'+html
   if(paintable()){
     if(html)html+='<i class="sep"></i>';
     for(const size of [1,3,5])html+='<button class="brush '+(brush===size?'active':'')+'" data-size="'+size+'" title="'+size+' × '+size+'" aria-label="'+size+' 格画笔"><i style="width:'+(size*2+4)+'px;height:'+(size*2+4)+'px"></i></button>';
@@ -146,10 +163,13 @@ function updateHUD(){
   if(selected)updateDetail();
   $('#feed').hidden=!showFeed||!!selected&&innerHeight<730;
 }
+function makeTools(){
+  $('#tools').setAttribute('aria-label',sim.mode==='story'?'风的力量':'沙盒工具')
+  $('#tools').innerHTML=tools.map(([name,id,,tip],i)=>'<button title="'+(tip??name)+'" aria-label="'+name+'" data-tool="'+i+'"><kbd>'+(i+1)+'</kbd>'+icon(id)+'<span>'+name+'</span></button>').join('')
+}
 function init(){
   document.querySelectorAll('[data-img]').forEach(el=>el.src=src(el.dataset.img));
   $('#home').innerHTML=svg('home');$('#audio').innerHTML=svg(sound?'sound':'mute');$('#settings').innerHTML=svg('gear');
-  $('#tools').innerHTML=tools.map(([name,id],i)=>'<button title="'+name+' ('+(i+1)+')"><kbd>'+(i+1)+'</kbd>'+icon(id)+'<span>'+name+'</span></button>').join('');
   $('#resources').innerHTML=resources.map(([id,name])=>'<span title="'+name+'">'+icon(id)+'<b></b></span>').join('');
   loadGame(null)
   setTool(0);setSpeed(1);updateHUD();render()
@@ -180,7 +200,7 @@ function inspect(p){
   $('#hint').hidden=true;
   const person=p.k==='person',animal=isAnimal(p.k);
   detail.innerHTML=heading(person?portraits(p):pictures[p.k],person?p.name:labels[p.k])+
-    '<div id="stats"></div>'+(person?'<h3>优先任务</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
+    '<div id="stats"></div>'+(person?'<h3>'+(sim.mode==='story'?'托梦 · 明早散去':'优先任务')+'</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
     (person?'<p id="diary"></p>':'')+
     (animal||person?'<div class="rule"></div>'+row(btn('跟随视角','follow')):'')+(person?'<section id="thinking"></section>':'');
   if(person)diary(sim,p,$('#diary'))
@@ -248,6 +268,10 @@ function showPanel(screen){
       '<h3>视角与快捷键</h3><p>拖动空地平移，滚轮或双指缩放。右键拖动或 WASD 随时移动视野。1–9 切换工具，空格暂停，H 回到村庄，Esc 退出当前工具。Z 或 Ctrl + Z 撤销最近一次改造。</p>'+
       row(btn('返回','settings'),btn('开始观察','close',true));
   }
+  if(screen==='help'&&sim.mode==='story'){
+    html=heading('bell','风的力量')+storyTools.map(([name,id,,tip])=>'<p><b>'+name+'</b>　'+tip+'</p>').join('')+
+      '<p>按数字键切换。点今日风向可收起卡片。托梦和风语在次日清晨散去，吃饭和休息仍可能更重要。</p>'+row(btn('返回','settings'))
+  }
   if(screen==='history'){
     html=heading('book','世界动态')+'<div class="list">'+sim.log.map(e=>entry(icon,e,true)).join('')+'</div>';
   }
@@ -257,7 +281,7 @@ function showPanel(screen){
       '<div class="inset">'+row(...[['flour','面粉',sim.store.flour],['egg','蛋',sim.store.eggs],['wool','羊毛',sim.store.wool],['apple','冬储',sim.store.reserve]].map(([id,n,v])=>'<span>'+icon(id)+' '+n+' '+v+'</span>'))+'<p>面粉和蛋为累计产量，已计入食物。冬储会在冬日开仓。</p></div>'+
       (sim.mode==='story'?'<h3>风的记忆 · '+sim.fragments.length+'</h3><p>累计信仰 '+sim.earned+'。达到 4 可催生、点篝火和立篱笆，8 可盖屋，12 可建磨坊。木桥与雨从醒来时就可使用。</p>':'')+
       sim.sites.map(o=>row(btn('把材料留给'+labels[o.kind]+' · '+(o.wood+o.stone)+'/'+(o.need.wood+o.need.stone),'allocate-'+o.id,o.assigned))).join('')+
-      '<h3>全村优先任务</h3>'+priorities(sim.goal)+'<p>单独安排过任务的居民会保留个人目标。</p>'+
+      (sim.mode==='sandbox'?'<h3>全村优先任务</h3>'+priorities(sim.goal)+'<p>单独安排过任务的居民会保留个人目标。</p>':'')+
       '<h3>居民名册</h3><div class="list">'+sim.people.map(p=>'<button data-action="see-'+p.id+'">'+icon(portraits(p))+p.name+'<span>'+task(p)+'　›</span></button>').join('')+'</div>';
   }
   if(screen==='new'||screen==='restore'){
@@ -321,7 +345,7 @@ function handleAction(e){
     if(panel.open){
       act({type:'goal',value:k});showPanel('village');
     }else if(selected){
-      act({type:'priority',id:selected.id,value:k});$('#goals').innerHTML=priorities(k)
+      act({type:sim.mode==='story'?'dream':'priority',id:selected.id,value:k});inspect(selected)
     }
   }else showPanel(action);
 }
@@ -391,9 +415,26 @@ $('#home').onclick=()=>{cx=cy=0;stopFollowing();z=1;resize();};
 $('#plus').onclick=()=>zoom(1.2);
 $('#undo').onclick=rewind;
 $('#minus').onclick=()=>zoom(1/1.2);
-document.querySelectorAll('#tools button').forEach((b,i)=>b.onclick=()=>{setTool(i);chime(370+i*38,.05,.15);});
+$('#tools').onclick=e=>{
+  const b=e.target.closest('button')
+  if(b){const i=+b.dataset.tool;setTool(i);chime(370+i*38,.05,.15)}
+}
+$('#options').onchange=e=>{
+  const {value,dataset}=e.target
+  if(dataset.choose==='村民')recipient=+value
+  if(dataset.choose==='同伴')friend=+value
+  if(dataset.choose==='地点')place=value
+  if(dataset.choose==='心意')taskChoice=value
+}
 $('#options').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.send){
+    if(act({type:mode,id:recipient,friend,place,value:taskChoice})){
+      const p=sim.people.find(q=>q.id===recipient)
+      setTool(0);locate(p.name)
+    }
+    return
+  }
   if(b.dataset.plan)blueprint=b.dataset.plan==='yes'
   else if(b.dataset.mode){
     mode=b.dataset.mode;brush=1;
@@ -427,6 +468,13 @@ function hover(e){
 }
 function paint(pt){
   if(!stroke||stroke.pan)return;
+  if(mode==='dream'||mode==='whisper'){
+    const p=hit(pt)
+    if(!stroke.last&&p?.k==='person'){
+      recipient=p.id;options();stroke.last=p.id
+    }
+    return
+  }
   const target=cell(pt.x,pt.y);
   if(blueprint){
     if(stroke.last==null)act({type:'blueprint',kind:mode,cell:target})
@@ -512,7 +560,7 @@ window.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&code!=='z')return;
   if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed);}
   else if(code==='escape'){if(selected)inspect(null);else setTool(0);}
-  else if(/^[1-9]$/.test(code))setTool(+code-1);
+  else if(shortcut(sim.mode==='story',code)>=0)setTool(shortcut(sim.mode==='story',code));
   else if(code==='h')$('#home').click();
   else if(code==='z'&&!e.shiftKey&&!e.repeat){e.preventDefault();rewind();}
   else if(code==='+'||code==='=')zoom(1.2);
