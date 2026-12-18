@@ -169,7 +169,7 @@ function ring(x,y,w,h,col){
     box(x-35,y-31,70,13,'#193a42df');c.fillStyle='#dcffff';c.font='9px sans-serif'
     c.fillText('木'+site.wood+'/'+site.need.wood+' 石'+site.stone+'/'+site.need.stone,x-32,y-21)
   }
-  if(sim.dry){
+  if(sim.dry||sim.days.at(-1)?.items.some(o=>o.guide&&o.kind==='rain'&&!o.done&&!o.skipped&&sim.t<B.day)){
     box(121,0,76,14,'#673e27be');c.fillStyle='#fff6c0';c.font='10px sans-serif';c.fillText('麦田盼雨',138,11)
   }
   if(winter(sim)){

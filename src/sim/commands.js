@@ -1,3 +1,5 @@
+import { cardItems } from '../story/intentions.js'
+import { advanceGuide } from '../story/guide.js'
 import { divineAnswers } from '../content/wishes.js'
 import { fog,westBridge } from '../story/query.js'
 import { crop,winter } from './seasons.js'
@@ -93,6 +95,18 @@ export class Commands{
     const fail=error=>({ok:false,error})
     if(s.mode==='story'&&s.earned<(B.unlock[k]??0))return fail('再收集一些信仰，就能使用这份力量')
     if(charged&&cost>s.faith)return fail('信仰还不够，先听听大家的心愿吧')
+    if(['observe','bell','skipStep'].includes(k)){
+      const changed=advanceGuide(s,cmd,tx)
+      return {ok:changed||k==='observe',inverse:()=>tx.undo()}
+    }
+    if(k==='setting'&&s.mode==='story'&&cmd.key==='guide'){
+      tx.set(s.settings,'guide',!!cmd.value)
+      if(s.t<B.day&&s.guideStep<4){
+        tx.set(s,'guideStep',0)
+        tx.set(s.days[0],'items',cardItems(s))
+      }
+      return {ok:true,inverse:()=>tx.undo()}
+    }
     if(k==='whisper'&&s.mode==='story'){
       const pair=[cmd.id,cmd.friend].map(id=>s.people.find(p=>p.id===id))
       if(!pair[0]||!pair[1]||pair[0]===pair[1]||!['河边','篝火','磨坊'].includes(cmd.place))return fail('请选两位不同的村民和一处相约的地方')
@@ -184,6 +198,7 @@ export class Commands{
     }
     if(charged&&divineAnswers[k])fulfill(s,divineAnswers[k],'god',tx)
     if(charged||k==='sheep'||k==='bridge')fulfill(s,k,'god',tx)
+    advanceGuide(s,cmd,tx)
     group.deltas.push(tx)
     if(group!==last)this.history.push(group)
     if(this.history.length>B.undoLimit)this.history.shift()

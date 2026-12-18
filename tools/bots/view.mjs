@@ -1,3 +1,4 @@
+import { lesson } from '../../src/story/guide.js'
 import { X,Y,cell } from '../../src/sim/grid.js'
 import { season } from '../../src/sim/seasons.js'
 import { impression } from '../../src/content/lines.js'
@@ -7,7 +8,8 @@ import { config } from './config.mjs'
 // Only the runner touches the simulation. Return copies, never entity references.
 export function visible(s){
   const v={
-    intentions:(s.days.at(-1)?.items??[]).filter(o=>!o.done&&o.day===Math.floor(s.t/B.day)+1)
+    hint:lesson(s)&&{...lesson(s)},
+    intentions:(s.days.at(-1)?.items??[]).filter(o=>!o.done&&!o.skipped&&o.day===Math.floor(s.t/B.day)+1)
       .map(({who,kind,friend,text,day})=>({who,kind,friend,text,day})),
     t:s.t,season:season(s),rain:!!s.rain,faith:s.faith,bell:impression(s.axes),
     dry:s.dry===true,

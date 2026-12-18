@@ -1,3 +1,4 @@
+import { lesson } from './story/guide.js'
 import { attention,drawNeeds,routine,bubble } from './ui/attention.js'
 import { playback,nightOf } from './sim/clock.js'
 import { roster } from './ui/roster.js'
@@ -55,6 +56,9 @@ function loadGame(data,seed=571,mode='sandbox'){
   manualNight=null
   $('#daily').signature=null
   clearSpeech();previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
+  if(sim.mode==='story'&&!data){
+    try{if(localStorage.getItem('windvale-guide')==='off')sim.commands.execute({type:'setting',key:'guide',value:false})}catch{}
+  }
   tools=sim.mode==='story'?storyTools:sandboxTools
   document.body.classList.toggle('story',sim.mode==='story')
   recipient=sim.people.find(p=>p.name==='阿木')?.id??sim.people[0]?.id
@@ -123,6 +127,7 @@ function setTool(n){
   if((sim.mode==='story'?[3,4].includes(n):n===6)&&!explained){toast(feedback.plan.text);explained=true}
   mode=tools[n][2][0];
   if(sim.mode==='story'&&mode==='rain'){
+    inspect(null)
     act({type:'rain'})
     return setTool(0)
   }
@@ -158,6 +163,7 @@ function updateHUD(){
   if(tool&&sim.mode==='story'&&Number($('#options').dataset.unlocked)!==sim.earned)options()
   $('#weather').title=sim.dry?'麦田干旱，盼着一场雨':''
   $('#time').textContent=sim.result?'长冬过后':season(sim)+' · 第 '+day(sim.t)+' 天  '+clockText(sim.t);
+  document.body.dataset.lesson=lesson(sim)?.kind??''
   const journal=$('#journal')
   journal.hidden=sim.mode!=='story'
   const title=sim.result?.title??('风的记忆　'+sim.fragments.length+' / 20')
@@ -208,6 +214,7 @@ function inspect(p){
   selected=p;follow=false;detail.hidden=!p;
   if(!p){updateHUD();return;}
   $('#hint').hidden=true;
+  if(p.story)sim.commands.execute({type:'observe',id:p.id})
   const person=p.k==='person',animal=isAnimal(p.k);
   detail.innerHTML=heading(person?portraits(p):pictures[p.k],person?p.name:labels[p.k])+
     '<div id="stats"></div>'+(person?'<h3>'+(sim.mode==='story'?'托梦 · 明早散去':'优先任务')+'</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
@@ -250,7 +257,7 @@ function showPanel(screen){
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
-      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('角色名册','roster')):'')+
+      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
       '<h3>文字与声音</h3>'+row(btn('日记与闲聊接口','narrative'),btn('回到主菜单','menu'))+
       '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
@@ -316,6 +323,9 @@ function readManual(){
 }
 function act(cmd,group){
   const result=sim.commands.execute(cmd,group)
+  if(result.ok&&cmd.type==='setting'&&cmd.key==='guide'){
+    try{localStorage.setItem('windvale-guide',cmd.value?'on':'off')}catch{}
+  }
   if(!result.ok)toast(result.error)
   updateHUD()
   return result.ok
@@ -334,7 +344,7 @@ function handleAction(e){
     else toast('进度未能保存')
   }
   else if(action==='configure'){const msg=configure();panel.close();toast(msg)}
-  else if(action==='names'||action==='fastNight'){
+  else if(['names','fastNight','guide'].includes(action)){
     act({type:'setting',key:action,value:sim.settings[action]===false});showPanel('settings')
   }
   else if(action==='free'||action==='survival'){
@@ -421,11 +431,16 @@ $('#needs').onclick=e=>{
 $('#daily').onclick=e=>{
   const button=e.target.closest('button')
   if(!button)return
-  if(button.dataset.find)locate(button.dataset.find)
+  if(button.dataset.step==='skipAll')act({type:'setting',key:'guide',value:false})
+  else if(button.dataset.step)act({type:button.dataset.step})
+  else if(button.dataset.find)locate(button.dataset.find)
   else $('#daily').classList.toggle('fold')
 }
 $('#roster').onclick=()=>showPanel('roster')
-$('#journal').onclick=()=>showPanel('journal')
+$('#journal').onclick=()=>{
+  if(lesson(sim)?.kind==='bell')act({type:'bell'})
+  showPanel('journal')
+}
 $('#settings').onclick=()=>showPanel('settings');
 $('#history').onclick=()=>showPanel('history');
 $('#resources').onclick=$('#village').onclick=()=>showPanel('village');

@@ -1,3 +1,4 @@
+import { lesson,guideItem } from './guide.js'
 import { intentions as words } from '../content/intentions.js'
 import { B } from '../content/balance.js'
 import { personal } from '../content/wishes.js'
@@ -73,9 +74,13 @@ export function candidates(s){
   }
   return list.slice(0,3)
 }
+export function cardItems(s){
+  if(lesson(s))return [guideItem(s,s.guideStep)]
+  return candidates(s).map((o,i)=>({...o,day:day(s.t),at:s.t,slot:i,done:null}))
+}
 export function publish(s){
   const d=day(s.t)
-  const items=candidates(s).map((o,i)=>({...o,day:d,at:s.t,slot:i,done:null}))
+  const items=cardItems(s)
   s.days.push({day:d,items,weather:{...s.weather}})
 }
 export function noteTask(s,p,kind){
@@ -87,7 +92,7 @@ export function checkDay(s){
   const d=s.days.at(-1)
   if(!d||d.day!==day(s.t))return
   for(const o of d.items){
-    if(o.done)continue
+    if(o.done||o.guide)continue
     const p=s.people.find(p=>p.name===o.who)
     const met=o.friend&&query(s).together(o.who,o.friend,'河边')
     const answered=o.wish&&s.fulfilled.some(w=>w.t>=o.at&&w.id===o.wish&&w.who===o.who)
@@ -108,7 +113,7 @@ export function checkDay(s){
   }
 }
 export function closeDay(s){
-  for(const o of s.days.at(-1)?.items??[])if(!o.done){
+  for(const o of s.days.at(-1)?.items??[])if(!o.done&&!o.skipped){
     const p=s.people.find(q=>q.name===o.who)
     p.mood=clamp(p.mood-B.intentMiss,0,100)
   }

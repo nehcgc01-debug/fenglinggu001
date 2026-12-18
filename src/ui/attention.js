@@ -6,7 +6,7 @@ import { B } from '../content/balance.js'
 export function attention(s){
   if(s.mode!=='story'||s.result)return []
   const card=s.days.at(-1)
-  const items=card?.day===day(s.t)?card.items.filter(o=>!o.done):[]
+  const items=card?.day===day(s.t)?card.items.filter(o=>!o.done&&!o.skipped):[]
   const rows=s.people.filter(p=>p.story).flatMap(p=>p.wishes.map(w=>({
     id:p.id,who:p.name,icon:w.icon,text:w.text,wish:w.id,t:w.t,
     daily:items.some(o=>o.who===p.name&&o.wish===w.id)

@@ -27,12 +27,27 @@ function pave(v,act,p,kind,alone=false,friend=null,quiet=false){
   }
   act({type:'dream',id:p.id,value})
 }
+function guidedAction(v,act){
+  if(!v.hint)return false
+  const {kind,who}=v.hint
+  const id=v.people.find(o=>o.name===who)?.id
+  if(kind==='build')act({type:'dream',id,value:'build'})
+  else act({type:kind,id})
+  return true
+}
+export function novice(){
+  let next=0
+  return (v,act)=>{
+    if(v.t>=next&&guidedAction(v,act))next=v.t+C.noviceInterval
+  }
+}
 function follow(seed){
   const draw=stream(seed^C.intentionSeed),seen=new Set()
   let next=0
   return (v,act)=>{
     if(v.t<next)return
     next=v.t+C.intentionInterval
+    if(guidedAction(v,act))return
     for(const o of v.intentions){
       const key=o.day+o.who+o.text
       if(seen.has(key))continue
@@ -44,6 +59,7 @@ function follow(seed){
   }
 }
 export function player(label,seed,scale=1){
+  if(label==='新手')return novice()
   if(label==='跟随意图')return follow(seed)
   const quiet=label==='协助无风语'
   if(quiet)label='协助型'

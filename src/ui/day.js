@@ -1,15 +1,28 @@
+import { lesson } from '../story/guide.js'
+import { lean } from '../content/lines.js'
+
 const title={text:'今日风向',draft:true}
 export function drawDay(el,s,icon){
   const d=s.days.at(-1)
   if(!d||s.result){el.hidden=true;return}
   el.hidden=false
-  const forecast=d.weather.tomorrow
-  const signature=[d.day,d.items.map(o=>Number(!!o.done)),forecast].join('|')
+  const forecast=d.weather.tomorrow,step=lesson(s)
+  const signature=[d.day,d.items.map(o=>Number(!!o.done)),forecast,step?.kind,s.settings.guide,step?.kind==='bell'&&lean(s.axes)].join('|')
   if(el.signature===signature)return
   el.signature=signature
-  if(el.day!==d){el.day=d;el.classList.remove('fold')}
-  el.innerHTML='<button class="dailyHead" aria-label="展开或收起今日风向">'+icon('sprout')+
-    '<b>'+title.text+'</b><small>明日 '+forecast+'</small>'+icon(forecast==='晴'?'sun':'cloud')+'<i></i></button>'+
-    d.items.map(o=>'<button data-find="'+o.who+'" class="request '+(o.done?'fulfilled':'')+'"><i>'+
-      (o.done?'✓':o.slot?'◇':'◆')+'</i><span><b>'+o.who+'</b>　'+o.text+'</span></button>').join('')
+  if(el.day!==d||step){el.day=d;el.classList.remove('fold')}
+  el.classList.toggle('lesson',!!step)
+  const header='<button class="dailyHead" aria-label="展开或收起今日风向">'+icon('sprout')+
+    '<b>'+title.text+'</b><small>明日 '+forecast+'</small>'+icon(forecast==='晴'?'sun':'cloud')+'<i></i></button>'
+  if(step){
+    const bell=step.kind==='bell'
+    el.innerHTML=header+'<button class="request guideLine" '+(bell?'data-step="bell"':'data-find="'+step.who+'"')+'>'+
+      (bell?icon('bell'):'<i>◆</i>')+'<span><b>'+step.who+'</b>　'+step.text+'</span></button>'+
+      '<div class="guideFoot"><button data-step="skipAll">跳过引导</button><button data-step="'+(bell?'bell':'skipStep')+'">'+
+      (bell?'听见了':'跳过这步')+'</button></div>'
+    if(bell)el.querySelector('.guideLine img').style.transform='rotate('+lean(s.axes)*30+'deg)'
+    return
+  }
+  el.innerHTML=header+d.items.filter(o=>!o.skipped).map(o=>'<button data-find="'+o.who+'" class="request '+(o.done?'fulfilled':'')+'"><i>'+
+    (o.done?'✓':o.slot?'◇':'◆')+'</i><span><b>'+o.who+'</b>　'+o.text+'</span></button>').join('')
 }
