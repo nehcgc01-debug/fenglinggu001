@@ -19,15 +19,17 @@ export function zones(s,p){
 }
 export function query(s){
   const person=name=>s.people.find(p=>p.name===name)
+  const regions={}
+  const region=name=>regions[name]??=zones(s,person(name))
   return {
     built:(k,by,route)=>k==='bridge'?!!s.bridgeBy&&(!by||s.bridgeBy===by)&&(!route||s.builds.some(o=>o.west&&o.route===route)):
       s.list(k).some(o=>!by||o.builder===by),
     fulfilledBy:(id,route,by)=>s.fulfilled.some(w=>w.id===id&&(!route||w.route===route)&&(!by||w.by===by)),
     weather:value=>value===(s.rain?'雨':'晴'),
-    together:(a,b,area)=>[a,b].every(name=>zones(s,person(name)).includes(area))&&
+    together:(a,b,area)=>[a,b].every(name=>region(name).includes(area))&&
       s.assists.some(o=>o.task==='visit'&&[a,b].includes(o.who)&&s.t-o.t<=B.assistWindow),
     facility:k=>s.list(k).length>0,
-    place:(who,area,when)=>zones(s,person(who)).includes(area)&&
+    place:(who,area,when)=>region(who).includes(area)&&
       (!when||when==='dusk'&&s.t%B.day/20>=B.ai.visitStart&&s.t%B.day/20<B.ai.visitEnd+1),
     store:(key,min)=>s.store[key]>=min,
     time:s.t,day:day(s.t),hour:s.t%480/20,season:season(s),sky:s.rain?'雨':'晴',

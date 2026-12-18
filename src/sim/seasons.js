@@ -18,6 +18,21 @@ export function capacityLimit(s){
 
 export function dawn(s){
   const cold=winter(s),S=s.store
+  if(s.mode==='sandbox'){
+    if(seasonIndex(s)===1&&!s.settings.survival&&!s.people.some(p=>p.guest)){
+      for(let j=0;j<B.visitors&&s.people.length<B.maxPeople;j++){
+        const p=s.add('person',-48+j*16,8)
+        p.guest=true
+        s.event('people',p.name+'来村里探亲了')
+      }
+    }else if(seasonIndex(s)!==1){
+      for(const p of s.people.filter(p=>p.guest)){
+        s.people.splice(s.people.indexOf(p),1)
+        s.choices.delete(p.id)
+        s.event('people',p.name+'带着夏天的故事回家了')
+      }
+    }
+  }
   if(s.t%(B.day*B.seasonDays)<B.step&&!(s.mode==='story'&&s.t>=4*B.day*B.seasonDays))s.event(cold?'moon':'sprout',season(s)+'天到了')
   if(cold){
     if(s.settings.survival){

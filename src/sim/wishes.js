@@ -41,6 +41,7 @@ export function fulfill(s,kind,by,tx,only,settled){
       add(s,'faith',B.reward)
       add(s,'earned',B.reward)
       if(!settled&&route==='paved')respond(s,route,tx)
+      if(route==='god'&&w.id.includes('回礼'))add(s.axes,'guard',B.answerGuard)
       const msg=(by==='god'?'守护神':by)+'回应了'+p.name+'的心愿 · '+w.text
       remember(s,p,msg,tx)
       s.event('heart',msg,s.t,tx)

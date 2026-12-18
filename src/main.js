@@ -1,7 +1,7 @@
 import { feedback } from './sim/support.js'
 import { rng } from './sim/rng.js'
 import { cast } from './content/characters.js'
-import { impression } from './content/lines.js'
+import { lean,impression } from './content/lines.js'
 import { village } from './content/endings.js'
 import { script } from './content/storylets.js'
 import { fog } from './story/query.js'
@@ -132,6 +132,7 @@ function updateHUD(){
   journal.hidden=sim.mode!=='story'
   const title=sim.result?.title??('风的记忆　'+sim.fragments.length+' / 20')
   if(!journal.hidden&&journal.textContent!==title)journal.innerHTML=icon('bell')+title
+  if(!journal.hidden)journal.firstChild.style.transform='rotate('+lean(sim.axes)*30+'deg)'
   const weather=sim.rain>0?'cloud':sim.t%480>390||sim.t%480<116?'moon':'sun';
   if($('#weather').getAttribute('src')!==src(weather))$('#weather').src=src(weather);
   const amounts=[sim.people.length,sim.store.food,sim.store.wood,sim.store.stone,sim.faith];
@@ -261,6 +262,7 @@ function showPanel(screen){
     html=heading('grass',screen==='new'?'生成新世界':'读取存档')+'<p>这会替换当前的自动进度。手动存档仍会保留。</p><div class="rule"></div>'+row(btn('取消','settings'),btn('确认','confirm-'+screen,true));
   }
   panel.innerHTML=html;
+  if(screen==='journal')panel.querySelector('h2 img').style.transform='rotate('+lean(sim.axes)*30+'deg)'
   if(screen==='narrative')fillForm()
   if(!panel.open){keys.clear();panel.showModal();}
   panel.scrollTop=0;
@@ -334,7 +336,11 @@ function toggleSound(){
 function chime(hz,amp,length){
   if(!sound)return;
   const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;
-  o.frequency.value=hz;o.type='sine';g.gain.value=.001;
+  o.frequency.value=hz
+  const tilt=lean(sim.axes)
+  o.type=tilt<0?'triangle':'sine'
+  if(sim.mode==='story')o.detune.value=tilt*100
+  g.gain.value=.001;
   g.gain.exponentialRampToValueAtTime(amp,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+length);
   o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(t+length);
 }
@@ -342,7 +348,7 @@ function music(){
   if(sound&&audioCtx.currentTime>=nextNote){
     const tune=[659,587,493,440,392,440,493,587,659,784,880,784,659,587,493,392];
     const tone=impression(sim.axes)
-    const octave=tone==='guard'?.5:tone==='release'?2:1
+    const octave=2**lean(sim.axes)
     chime(tune[note]*octave,tone==='release'?.023:.046,1.5);if(note%4===0)chime([196,220,165,147][note/4],.06,3);
     for(let voice=0;voice<sim.fragments.length;voice++){
       if(note%8===voice%8)chime(tune[(note+voice+3)%tune.length]*(voice<16?2:1)*octave,.015,2.4)
@@ -433,6 +439,7 @@ function paint(pt){
   }
 }
 function release(e){
+  if(panel.open||sim.scenes.length)return
   if(!pointers.has(e.pointerId))return;
   pointers.delete(e.pointerId);
   if(stroke&&e.type==='pointerup'&&!multi&&!stroke.pan){
@@ -444,6 +451,7 @@ function release(e){
 }
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
+  if(panel.open||sim.scenes.length)return
   canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   $('#hint').hidden=true;
   if(pointers.size===2){multi=dist(...pointers.values())||1;stroke=null;mouse=null;return;}
@@ -452,6 +460,7 @@ canvas.onpointerdown=e=>{
   if(tool&&e.pointerType!=='touch')paint(worldPoint(e));
 };
 canvas.onpointermove=e=>{
+  if(panel.open||sim.scenes.length)return
   if(!pointers.has(e.pointerId)){hover(e);return;}
   const prev=pointers.get(e.pointerId);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -504,8 +513,8 @@ window.addEventListener('pagehide',()=>save());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 let last=performance.now(),hudTime=0,saveTime=0;
 function playScene(){
-  keys.clear()
-  if(sim.scenes[0]?.memory)chime(880*Math.pow(2,Math.tanh((sim.axes.release-sim.axes.guard)/7)),.025,2.2)
+  keys.clear();pointers.clear();stroke=null;multi=0;dragging=false;mouse=null
+  if(sim.scenes[0]?.memory)chime(880*Math.pow(2,lean(sim.axes)),.025,2.2)
   if(sim.scenes.length)dialogue(panel,sim.scenes[0],()=>{
     sim.commands.execute({type:'read'})
     playScene()

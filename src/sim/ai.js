@@ -23,7 +23,7 @@ export function scoreOptions(s,p){
     if(preference&&!story)reason=(p.priority==='all'?'全村一起努力 · ':'记得你的安排 · ')+reason
     const parts={need,resource,distance:b?-Math.round(dist(p,b)*B.distance):0,preference,
       trait:p.traits.reduce((v,k)=>v+(traits[k][job]??0),0),story,random:Math.floor(r()*B.jitter)}
-    const score=Object.values(parts).reduce((a,b)=>a+b,0)
+    const score=need+resource+parts.distance+preference+parts.trait+story+parts.random
     options.push({job,b,worksite,parts,score,reason,time,blocked:blocked||(!b?far:'')})
   }
   if(s.sites.length)offerSites(s,p,offer)
@@ -39,7 +39,7 @@ export function scoreOptions(s,p){
   const best={},distance={}
   const cold=winter(s)
   const food=!p.wheat&&(S.food<target(s,'food')||goal==='food'),wood=S.wood<target(s,'wood')||goal==='wood',stone=S.stone<target(s,'stone')||goal==='stone'
-  for(const o of s.objects){
+  if(food||wood||stone)for(const o of s.nearby(p)){
     const dx=o.x-p.x,dy=o.y-p.y
     if(Math.abs(dx)>A.rangeX||Math.abs(dy)>A.rangeY)continue
     const k=o.k,ready=o.growth>=B.ready
@@ -50,7 +50,7 @@ export function scoreOptions(s,p){
     else if(stone&&k==='rock'&&ready)job='mine'
     else continue
     const key=reserved.has(o.id)?job+'!':job,d=dx*dx+dy*dy
-    if(!(key in best)||d<distance[key]){best[key]=o;distance[key]=d}
+    if(!(key in best)||d<distance[key]||d===distance[key]&&o.id<best[key].id){best[key]=o;distance[key]=d}
   }
   const grain=A.grain[S.food<A.grainMin*N?0:S.food<A.grainSafe*N?1:2]
   for(const [job,kind,reason,value,time] of [

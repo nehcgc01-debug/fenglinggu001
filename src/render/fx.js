@@ -30,8 +30,9 @@ export function landmarks(c,s,art,l,u,w,h,t){
   }
 }
 
+import { lean } from '../content/lines.js'
 export function wind(c,s,l,u,w,h,t){
-  const weight=Math.tanh((s.axes.guard-s.axes.release)/7)
+  const weight=-lean(s.axes)
   const speed=33-weight*14
   c.fillStyle='#fff8d795'
   for(let n=0;n<22;n++){

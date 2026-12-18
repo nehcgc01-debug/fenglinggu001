@@ -1,3 +1,4 @@
+import { personal } from '../content/wishes.js'
 import { cast } from '../content/characters.js'
 import { village,personalEndings } from '../content/endings.js'
 import { B } from '../content/balance.js'
@@ -17,25 +18,32 @@ export function assess(s){
   const score=Object.entries(factors).reduce((v,[k,f])=>v+B.weights[k]*clamp(f,0,1),0)
   return {score,bonds,held:score>=B.hold,factors}
 }
-export function resolve(held,bonds,axes,bridgeBy,pieces,winterUses){
-  const lead=axes.release-axes.guard
+export function resolve(held,bonds,axes,bridgeBy,keys,winterUses){
+  const E=axes.guard+axes.release,r=axes.release/Math.max(1,E)
   if(!held||winterUses>=B.heavyWinter)return '守望'
-  if(Math.abs(lead)<=B.echoMargin&&bonds>=B.echoBonds&&bridgeBy==='阿木'&&pieces>=B.echoPieces)return '回响'
-  if(lead>=B.farLead)return '远风'
+  if(E<B.echoEngagement||r>B.echoHigh)return '远风'
+  if(r>=B.echoLow&&keys>=B.echoKeyWishes&&bonds>=B.echoBonds&&bridgeBy==='阿木')return '回响'
   return '守望'
+}
+
+export function keyWishes(s){
+  return cast.filter(c=>s.fulfilled.some(w=>w.who===c.name&&personal.some(d=>d.who===c.name&&d.id===w.id)&&w.route==='paved'&&
+    (c.name!=='阿木'||w.by===c.name))).length
 }
 
 export function finishStory(s){
   const assessment=assess(s)
   const winterUses=s.interventions.filter(i=>i.t>=3*B.seasonDays*B.day).length
-  const title=resolve(assessment.held,assessment.bonds,s.axes,s.bridgeBy,s.fragments.length,winterUses)
+  const keys=keyWishes(s)
+  const bridge=s.builds.find(o=>o.west&&o.route==='paved')?.by
+  const title=resolve(assessment.held,assessment.bonds,s.axes,bridge,keys,winterUses)
   const epilogues=cast.map(c=>{
     const p=s.people.find(x=>x.name===c.name)
     const ties=cast.reduce((n,q)=>n+(p.bonds[q.name]??0),0)/(cast.length-1)
     const by=s.fulfilled.find(w=>w.id===c.key)?.by
     return personalEndings[c.name][by&&by!=='god'&&ties>=B.personalBond?0:1]
   })
-  s.result={...assessment,title,epilogues,winterUses,found:s.fragments.length,powers:s.interventions.length,
+  s.result={...assessment,keys,title,epilogues,winterUses,found:s.fragments.length,powers:s.interventions.length,
     villagers:s.fulfilled.filter(w=>w.by!=='god').length}
   s.scenes.push(village[title],...epilogues)
 }

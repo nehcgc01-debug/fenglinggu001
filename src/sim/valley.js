@@ -142,9 +142,15 @@ export class Valley {
   }
   index(){
     this.block=new Uint8Array(W*H);
+    this.bins=Array.from({length:12*10},()=>[])
+    this.neighborhoods=new Map()
     this.growing=new Set();this.byId=new Map();this.byType={};
-    for(let i=0;i<W*H;i++)if(this.ground[i]==='water'||this.ground[i]==='broken'||fog(this,i))this.block[i]=1;
+    for(let y=0;y<H;y++){
+      const limit=this.mode==='story'?this.river(Y(y*W))-64-this.fragments.length*B.fogStep:-Infinity
+      for(let i=y*W;i<(y+1)*W;i++)if(this.ground[i]==='water'||this.ground[i]==='broken'||X(i)<limit&&fog(this,i))this.block[i]=1
+    }
     for(const o of this.objects){
+      this.bins[floor((o.x+MX)/128)+floor((o.y+MY)/128)*12].push(o)
       if(o.growth<1)this.growing.add(o);
       this.byId.set(o.id,o);(this.byType[o.k]??=[]).push(o);
       if(['home','mill','camp','fence','tree','pine','rock'].includes(o.k)&&o.growth>.4){
@@ -152,6 +158,16 @@ export class Valley {
         for(let j=-n;j<=0;j++)for(let l=-n;l<=n;l++)this.block[i+j*W+l]=1;
       }
     }
+  }
+  nearby(p){
+    const x=floor((p.x+MX)/128),y=floor((p.y+MY)/128),key=x+y*12
+    if(!this.neighborhoods.has(key)){
+      const nearby=[]
+      for(let j=Math.max(0,y-3);j<=Math.min(9,y+3);j++)
+        for(let i=Math.max(0,x-4);i<=Math.min(11,x+4);i++)nearby.push(...this.bins[j*12+i])
+      this.neighborhoods.set(key,nearby)
+    }
+    return this.neighborhoods.get(key)
   }
   list(k){return this.byType[k]||[];}
   capacity(){return B.housing*this.list('home').length;}
@@ -185,7 +201,10 @@ export class Valley {
     if(k==='person'||isAnimal(k))return !this.block[i];
     if(this.ground[i]==='bridge'||this.people.some(p=>p!==worker&&Math.abs(p.x-x)<radius(k)&&Math.abs(p.y-y)<radius(k)))return false;
     const d=radius(k);
-    return !this.objects.some(o=>Math.abs(o.x-x)<radius(o.k)+d&&Math.abs(o.y-y)<(radius(o.k)+d)*.85);
+    for(let j=Math.max(0,floor((y+MY-56)/128));j<=Math.min(9,floor((y+MY+56)/128));j++)
+      for(let i=Math.max(0,floor((x+MX-56)/128));i<=Math.min(11,floor((x+MX+56)/128));i++)
+        for(const o of this.bins[j*12+i])if(Math.abs(o.x-x)<radius(o.k)+d&&Math.abs(o.y-y)<(radius(o.k)+d)*.85)return false
+    return true
   }
   newSite(k,p,r=this.random){
     const candidates=k==='home'?[[-72,88],[88,-40],[216,136],[-104,-152],[-328,8],[24,152]]:[];

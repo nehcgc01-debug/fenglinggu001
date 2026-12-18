@@ -2,7 +2,7 @@ import { config as C } from './config.mjs'
 
 export const strategies=['重度神迹','完全不管','全铺路','协助型','偏爱小禾','随机玩家']
 function stream(seed){
-  let n=(seed^C.randomSeed)>>>0
+  let n=Math.imul(seed^C.randomSeed,0x9e3779b1)>>>0
   return ()=>{n^=n<<13;n^=n>>>17;n^=n<<5;return (n>>>0)/4294967296}
 }
 const powers={repair:'home',gather:'camp',grind:'mill',tend:'rain',food:'grow'}

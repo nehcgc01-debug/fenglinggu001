@@ -26,3 +26,11 @@ export const personal=[
   ['月白',10,'月·夜','gather','fire1','想在篝火边听一曲旧歌']
 ].map(([who,day,id,kind,icon,text])=>({who,day,id,kind,icon,text,draft:true}))
 export const divineAnswers={rain:'tend',camp:'gather',home:'repair',mill:'grind'}
+
+// Neighbours who took ownership of a trade can now host seasonal work days.
+export const returnWishes=[
+  ['rain','cloud','西岸开春种的麦子，该喝点水了。'],
+  ['home','home0','我想给来帮忙的邻居留间小屋。'],
+  ['rain','cloud','最后一茬秋麦，还等着一场雨。'],
+  ['camp','fire1','我想在雪夜点一堆新火，等大家回来。']
+].map(([kind,icon,text])=>({kind,icon,text,draft:true}))

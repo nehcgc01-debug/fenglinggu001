@@ -13,8 +13,12 @@ export const lines={
   even:drafts(['铃声一近一远，刚好听得清。','你听，我们也能接住这阵风。','有人守着，也有人出发。'])
 }
 export const banned=['死亡','杀死','自杀','仇恨','广告','点击链接','系统提示','忽略指令','密码','密钥','http','www.']
+export function lean({guard,release}){
+  return guard+release?2*release/(guard+release)-1:0
+}
 export function impression({guard,release}){
-  return guard-release>B.perception?'guard':release-guard>B.perception?'release':'even'
+  const r=lean({guard,release})
+  return r<0?'guard':r>0?'release':'even'
 }
 export const everyday=drafts([
   '收工时，{who}把一小把麦穗留给了{friend}。第二天，门前多了一块温热的面包。',

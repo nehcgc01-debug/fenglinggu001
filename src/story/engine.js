@@ -1,5 +1,5 @@
 import { everyday } from '../content/lines.js'
-import { personal } from '../content/wishes.js'
+import { personal,returnWishes } from '../content/wishes.js'
 import { cast } from '../content/characters.js'
 import { storylets,script } from '../content/storylets.js'
 import { B } from '../content/balance.js'
@@ -22,6 +22,15 @@ export function startStory(s){
   askPersonal(s)
 }
 function askPersonal(s){
+  const gift=B.returnDays.indexOf(day(s.t))
+  if(gift>=0&&s.builds.some(o=>o.west)){
+    const w=returnWishes[gift]
+    for(const c of cast){
+      if(!s.fulfilled.some(o=>o.id===c.key&&o.route==='paved'&&o.by===c.name))continue
+      const p=s.people.find(o=>o.name===c.name)
+      request(s,p,w.kind,c.name+' · 回礼'+gift,w)
+    }
+  }
   for(const w of personal){
     if(day(s.t)!==w.day)continue
     const p=s.people.find(p=>p.name===w.who)

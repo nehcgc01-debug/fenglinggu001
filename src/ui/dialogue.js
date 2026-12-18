@@ -13,7 +13,8 @@ export function dialogue(panel,scene,advance){
   },48)
   panel.showModal()
   panel.oncancel=e=>e.preventDefault()
-  panel.onclick=()=>{
+  panel.onclick=e=>{
+    e.stopPropagation()
     clearInterval(timer)
     if(n<scene.text.length){text.textContent=scene.text;n=scene.text.length;return}
     panel.classList.remove('scene')
