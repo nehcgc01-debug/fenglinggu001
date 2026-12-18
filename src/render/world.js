@@ -1,3 +1,5 @@
+import {drawInn} from '../art/inn.js'
+import {unlocked,nextBuild} from '../story/inn.js'
 import { activeMoment,attention,bubble,drawParticles } from '../ui/attention.js'
 import { fog } from '../story/query.js'
 import { winter,seasonIndex } from '../sim/seasons.js'
@@ -138,6 +140,7 @@ function ring(x,y,w,h,col){
     if(b>0)box(x+Math.sin(t+i)*2,y,2+3*b,1,b>.98?'#c6fffb':'#59deda');
   }
   ground.bridges(c);
+  if(sim.mode==='story')drawInn(c,sim,nextBuild(sim)||unlocked(sim)>sim.inn.trips.length)
   // Interpolate walking sprites only. Hit tests return the original entity.
   const actors=[...sim.animals,...sim.people].map(a=>{
     const prev=previous.get(a.id),f=sim.remainder/B.step

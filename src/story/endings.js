@@ -1,3 +1,4 @@
+import { innFarewell } from './inn.js'
 import { lastLetter } from './river.js'
 import { personal } from '../content/wishes.js'
 import { cast } from '../content/characters.js'
@@ -47,6 +48,11 @@ export function finishStory(s){
   s.result={...assessment,keys,title,epilogues,winterUses,found:s.fragments.length,powers:s.interventions.length,
     villagers:s.fulfilled.filter(w=>w.by!=='god').length}
   s.scenes.push(village[title],...epilogues)
+  const inn=innFarewell(s)
+  if(inn){
+    s.result.inn=inn
+    s.scenes.push(inn)
+  }
   const letter=lastLetter(s,title)
   if(letter){
     s.result.letter=letter

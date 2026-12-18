@@ -1,0 +1,206 @@
+#inn{position:absolute;top:calc(var(--gap) + 86px);left:calc(var(--gap) + 370px);font-size:13px;gap:5px;padding:4px 9px}
+#inn img{width:29px;height:25px}
+#inn.ready{background:linear-gradient(#36715c,#194741);color:#fff1b7}
+#inn.ready:after{content:'';position:absolute;top:-2px;right:-2px;width:8px;height:8px;background:#ffdd69;border:1px solid #7b4726;border-radius:50%;box-shadow:0 0 5px #ffd45b}
+#inn span{font-size:12px;color:#ffdf93}
+body.paint #inn,body:has(#detail:not([hidden])) #inn{display:none}
+@media(max-width:900px){#inn{top:140px}}
+@media(max-width:769px) and (min-width:601px){
+  #inn{left:calc(var(--gap) + 331px)}
+  #inn span,#river span{display:none}
+  #roster{left:calc(var(--gap) + 153px)}
+  #river{left:calc(var(--gap) + 242px)}
+}
+@media(max-width:690px) and (min-width:601px){
+  #inn{left:calc(var(--gap) + 282px);padding-inline:5px}
+  #roster img{display:none}
+  #roster{height:39px}
+  #river{left:calc(var(--gap) + 204px)}
+}
+@media(max-width:600px){
+  #inn{top:124px;left:308px;padding:2px 6px}
+  #inn span,#river span{display:none}
+  #roster{left:154px}
+  #river{left:234px}
+}
+@media(max-width:389px){
+  #roster img{display:none}
+  #roster{height:35px;left:150px}
+  #river{left:201px;padding-inline:4px}
+  #inn{left:266px;padding-inline:4px}
+}
+@media(max-width:340px){
+  #journal{padding-inline:5px;gap:4px}
+  #roster{left:140px;font-size:12px;padding-inline:4px}
+  #river{left:182px}
+  #inn{left:247px}
+}
+@media(max-height:660px) and (max-width:600px){
+  #inn{top:calc(130px + 26dvh);left:94px}
+}
+@media(max-height:570px) and (min-width:470px){
+  #inn{top:130px;left:calc(var(--gap) + 90px)}
+  #river span{display:none}
+}
+@media(max-height:570px) and (min-width:901px){#inn{top:104px}}
+#panel:has(.innPage):not(.start,.scene){
+  width:min(870px,96vw);max-width:98vw;max-height:96dvh;padding:12px 20px 19px;
+  background:linear-gradient(130deg,#493128,#2e2326 60%);scrollbar-color:#bc8952 #2e2326
+}
+#panel:has(.innPage)::backdrop{background:#171424a6}
+.innPage{--ink:#482722;--parch:#ffecc2;--copper:#ac784b;--ok:#aaebad;font-size:14px}
+.innPage header,.innPage nav,.innLabel,.innVoice,.pantry,.payload,.trail,.trail>div,.postStory{display:flex;gap:8px;align-items:center}
+.innPage header{position:sticky;top:-12px;z-index:2;padding:5px 0 11px;color:#ffde94;background:#422e29}
+.innPage header>img{width:38px}
+.innPage header strong{font-size:21px;letter-spacing:3px}
+.innPage nav{margin-left:auto}
+.innPage button{min-height:34px;font-size:14px;color:var(--parch);border:1px solid #996d4b;background:#51382d;box-shadow:0 2px #20171a;border-radius:7px;padding:5px 13px}
+.innPage header button[data-action]{font-size:25px;padding:0 9px;border:none;box-shadow:none;background:none}
+.innPage button.chosen,.innPage button[aria-pressed=true]{color:#fff2b2;background:#286356;border-color:#ffd383;box-shadow:inset 0 0 0 1px #e1b85e,0 2px #23181c}
+.innPage canvas{width:100%;height:clamp(96px,18dvh,174px);display:block;border:2px solid #a1724a;border-radius:7px;object-fit:cover;object-position:center 75%;background:#70b6c0}
+.postStory{background:linear-gradient(90deg,#f2c888,#ffe9be);border-radius:6px;margin:10px 0;padding:9px 13px;gap:16px;box-shadow:inset 0 0 0 2px #bd8656}
+.innPage .postStory h3{flex:none;font-size:16px;color:#78351e;margin:0;letter-spacing:.5px}
+.innPage .postStory p{color:var(--ink);margin:0;line-height:1.5}
+.loadingBay{display:grid;grid-template-columns:1fr 1.08fr;gap:20px}
+.innLabel{font-size:16px;color:#ffda8e;font-weight:bold;min-height:32px;margin-bottom:6px}
+.innPage small{font-size:12px;color:#ecd1ae;font-weight:500}
+.innLabel small{margin-left:auto}
+.innPage .innLabel button{min-height:28px;padding:3px 8px;font-size:12px}
+.requests{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.trail,.innPage article{border:1px solid #936347;border-radius:7px;background:#432e28;padding:10px 12px}
+.trail{flex-direction:column;align-items:flex-start;gap:5px}
+.trail b{font-size:15px}
+.trail>span{font-size:12px;color:#ffcf82}
+.trail img,.pantry img{width:17px;height:17px;margin-right:3px}
+.trail>div{gap:4px}
+.trail>div span{font-size:12px;padding:3px 5px;background:#311e22;border-radius:4px}
+.trail .enough,.trail.met b,.innPage article b{color:var(--ok)}
+.trail.met{background:#23443c;border-color:#86bc7d}
+.porters,.wares,.blueprints{display:grid;gap:7px;grid-template-columns:repeat(5,1fr)}
+.innPage :is(.porters,.wares,.blueprints) button{position:relative;display:flex;flex-direction:column;padding:6px 1px;gap:2px}
+.porters img,.innVoice img{width:39px;border:1px solid #3b2424;border-radius:5px}
+.porters .tried:after{content:'◆';font-size:11px;position:absolute;right:5px;top:2px;color:#ffe286}
+.innPage .leadTip,.innVoice p,.returnPage p{margin:6px 0 0;font-size:13px;line-height:1.65;color:#fae3c4}
+.wares{grid-template-columns:repeat(3,1fr)}
+.wares img{height:26px;width:26px;margin-right:5px}
+.wares button b{display:flex;align-items:center}
+.wares button[aria-pressed=true]:before{content:'✓';position:absolute;top:1px;right:5px;color:var(--ok)}
+.wares button span{font-size:13px;color:#ffe299;font-weight:600}
+.wares .poor:not([aria-pressed=true]){opacity:.64}
+.pantry,.payload{justify-content:space-between;font-size:13px;color:#f0ddc2;margin:10px 0 4px}
+.payload{margin:5px 0 0;border-top:1px dashed #825b47;padding-top:6px}
+.payload b{color:#ffda8a;white-space:nowrap}
+.packTip{font-size:13px;color:#c2efba;line-height:1.5;min-height:26px;padding:3px 0}
+.innPage .innGold{width:100%;font-size:16px;color:var(--ink);background:linear-gradient(#ffe498,#ffb85d);border:2px solid #ffe5a8;box-shadow:0 3px #7f4324;text-shadow:none;min-height:40px}
+.innPage .innGold:disabled{background:#624a3b;color:#cbb7a5;border-color:#775644;box-shadow:none;opacity:1}
+.innPage .returnPage{max-width:660px;display:grid;gap:11px;margin:13px auto 0}
+.innPage .returnPage .innLabel{margin:0}
+.innPage .returnPage p{font-size:15px;margin:0}
+.innPage .returnPage article p{margin-top:4px}
+.haul,.keeps{font-size:14px;color:#ffda88;line-height:1.6}
+.ledger{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.innPage .ledger button{padding:9px;justify-content:space-between;gap:4px}
+.ledger span{font-size:12px;color:#ffda89}
+.blueprints{grid-template-columns:repeat(2,1fr)}
+.innPage .blueprints button{white-space:normal;text-align:left;gap:6px;padding:14px;align-items:stretch}
+.blueprints b{font-size:17px;color:#ffe092}
+.blueprints span{font-weight:500}
+@media(max-width:795px){
+  #panel:has(.innPage):not(.start,.scene){padding:7px 12px 13px;width:98vw;max-height:98dvh}
+  .innPage header{top:-7px;gap:4px;padding:1px 0 7px}
+  .innPage header strong{font-size:17px;letter-spacing:1px}
+  .innPage header>img{width:25px}
+  .innPage nav{gap:4px}
+  .innPage button{font-size:13px;padding:4px 7px}
+  .innPage header button[data-action]{padding:0 4px}
+  .innPage canvas{height:clamp(70px,13dvh,117px)}
+  .postStory{display:block;padding:8px 10px;margin:7px 0}
+  .innPage .postStory h3{font-size:14px;margin-bottom:2px}
+  .innPage .postStory p,.innPage .returnPage p{font-size:13px}
+  .loadingBay{gap:10px}
+  .innLabel{font-size:14px;min-height:26px;margin-bottom:4px}
+  .trail{padding:7px 6px;gap:3px}
+  .trail>div span{padding:2px 3px}
+  .requests{margin-bottom:5px}
+  .porters,.wares{gap:4px}
+  .porters img{width:31px}
+  .wares img{height:20px;width:20px}
+  .wares button span,.pantry,.payload,.packTip,.innPage .leadTip{font-size:12px}
+  .pantry{margin-top:6px}
+  .pantry,.payload{gap:2px}
+  .innPage .wares button{gap:0;padding:4px 1px}
+  .ledger{grid-template-columns:1fr}
+}
+@media(max-width:640px){
+  .loadingBay{grid-template-columns:100%;gap:3px}
+  .innPage canvas{height:21vw}
+  .innPage .porters button{gap:0;padding:4px 0}
+  .innPage .returnPage{gap:8px;margin-top:8px}
+  .innPage .blueprints button{padding:9px}
+}
+@media(max-height:560px) and (orientation:landscape){
+  .innPage canvas{height:64px}
+  .innPage:has(.loadingBay) canvas{display:none}
+  .innPage .postStory{display:flex;padding:5px 8px;margin:2px 0}
+  .loadingBay{grid-template-columns:1fr 1.14fr;gap:9px}
+  .trail{padding:5px}
+  .requests{gap:4px}
+}
+@media(max-width:365px),(max-height:560px) and (max-width:650px){
+  .innPage .innLabel{gap:2px}
+  .innPage .innLabel small,.innPage .wares small,.innPage .porters small{font-size:11px}
+  .innPage header strong{font-size:15px}
+  .innPage header button{padding:4px 5px;font-size:12px}
+  .trail>div span,.trail>span,.wares button span{font-size:11px}
+}
+@media(max-height:660px) and (max-width:600px){
+  #river{left:var(--gap)}
+  #inn{left:calc(var(--gap) + 80px)}
+}
+@media(max-height:690px) and (orientation:portrait){
+  .innPage:has(.loadingBay) canvas{display:none}
+  .innPage .leadTip{display:none}
+  .innPage .postStory{padding:6px 9px;margin:3px 0}
+  .innPage .postStory p{font-size:12px;line-height:1.4}
+  .innPage .innLabel{min-height:23px;margin:2px 0}
+  .innPage .trail{gap:0;padding:4px 6px}
+  .innPage .requests{margin:0}
+  .innPage .porters img{width:25px}
+  .innPage .wares button,.innPage .porters button{padding:2px 0}
+  .innPage .payload,.innPage .pantry{margin:3px 0}
+  .innPage .packTip{line-height:1.25;min-height:22px}
+  .innPage .innGold{min-height:33px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .innPage header{padding:0 0 3px}
+  .innPage .postStory p{font-size:12px}
+  .innPage .postStory h3{font-size:13px}
+  .innPage .innLabel{min-height:24px;margin-bottom:2px}
+  .innPage .innLabel button{min-height:24px;padding:0 4px}
+  .innPage .wares img{width:18px;height:18px}
+  .innPage .wares button{padding:1px 0;gap:0}
+  .innPage .pantry,.innPage .payload{margin:4px 0;padding-top:0}
+  .innPage .packTip{min-height:20px;padding:1px 0}
+  .innPage .innGold{min-height:32px;padding:0}
+  .innPage .porters button{padding:3px 0;gap:0}
+  .innPage .leadTip{font-size:12px;margin-top:4px}
+}
+@media(max-height:610px) and (orientation:portrait),(max-height:360px) and (orientation:landscape){
+  .innPage header{padding-bottom:2px}
+  .innPage header button{min-height:28px;line-height:1.15}
+  .innPage .postStory{padding:4px 7px}
+  .innPage .postStory p,.innPage .postStory h3{line-height:1.32}
+  .innPage .postStory h3{font-size:12px}
+  .innPage .innLabel{font-size:13px;margin-block:1px}
+  .innPage .porters button,.innPage .wares button,.innPage .trail{line-height:1.22}
+  .innPage .leadTip{display:none}
+  .innPage .pantry,.innPage .payload{margin:3px 0;line-height:1.28}
+  .innPage .packTip{font-size:11px;min-height:17px;line-height:1.25;padding:2px 0}
+  .innPage .innGold{min-height:31px;font-size:14px}
+}
+@media(max-height:610px) and (orientation:portrait){
+  .innPage .postStory h3,.innPage .postStory p{display:inline}
+  .innPage .postStory h3{margin-right:6px}
+  .innPage .innLabel button{min-height:23px}
+  .innPage .postStory{line-height:1.2}
+}

@@ -1,3 +1,4 @@
+import { dispatch,rebuild } from '../story/inn.js'
 import { deliver } from '../story/river.js'
 import { cardItems } from '../story/intentions.js'
 import { advanceGuide } from '../story/guide.js'
@@ -82,6 +83,8 @@ export class Commands{
   }
   execute(cmd,stroke){
     const s=this.sim,k=cmd.type,tx=new Delta(s)
+    if(k==='expedition')return dispatch(s,cmd,tx)
+    if(k==='rebuild')return rebuild(s,cmd,tx)
     if(k==='lantern')return deliver(s,cmd,tx)
     if(s.mode==='story'&&forbidden.includes(k))return {ok:false,error:'这件事留给沙盒里的风吧'}
     const last=this.history.at(-1)

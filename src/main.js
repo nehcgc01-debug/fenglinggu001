@@ -1,3 +1,5 @@
+import { innBadge,openInn } from './ui/inn.js'
+import { isInn } from './art/inn.js'
 import { watchValley,waitRate } from './ui/next.js'
 import { openRiver,riverBadge } from './ui/river.js'
 import { localRecorder } from './ui/playtest.js'
@@ -179,6 +181,7 @@ function updateHUD(){
   document.body.classList.toggle('canUndo',sim.commands.history.length>0)
   drawDay($('#daily'),sim,icon,!!watching)
   riverBadge($('#river'),sim)
+  innBadge($('#inn'),sim)
   drawNeeds($('#needs'),attention(sim),icon)
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
   if(tool&&sim.mode==='story'&&Number($('#options').dataset.unlocked)!==sim.earned)options()
@@ -314,6 +317,11 @@ function updateDetail(){
 function showPanel(screen,tab){
   if(!panel.open||panel.dataset.screen!==screen)recorder.panel(screen)
   panel.dataset.screen=screen
+  if(screen==='inn'&&sim.mode==='story'){
+    keys.clear()
+    openInn({panel,s:sim,act,save,icon,chime})
+    return
+  }
   if(screen==='river'){
     keys.clear()
     openRiver({panel,s:sim,act,save,icon,chime,entry:tab})
@@ -324,7 +332,7 @@ function showPanel(screen,tab){
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
-      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster'),btn('风的记忆','journal'),btn('河灯来信','river')):'')+
+      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster'),btn('风的记忆','journal'),btn('河灯来信','river'),btn('风驿驮队','inn')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
       '<h3>试玩记录</h3>'+row(btn('试玩记录 · '+(recorder.enabled?'开':'关'),'record',recorder.enabled),btn('导出 JSON','exportLog'),btn('清空并关闭','clearLog'))+
       '<p class="privacy">'+(recorder.data.sessions.length?'已记录 '+recorder.data.sessions.length+' 段。':'')+(recorder.temporary?'浏览器禁止存储，请在关闭前导出。':'只存于本机，不会上传。')+'记录操作时间、面板、速度、空档、意图和记忆。</p>'+
@@ -351,6 +359,7 @@ function showPanel(screen,tab){
   }
   if(screen==='help'&&sim.mode==='story'){
     html=heading('bell','风的力量')+storyTools.map(([name,id,,tip])=>'<p><b>'+name+'</b>　'+tip+'</p>').join('')+
+      '<h3>风驿驮队</h3><p>点风驿或按 J，选一位带队人，点货物装车。口粮、取暖、修补旁的数字是已有量与需要量。只要一站备齐就能出发。单送一站，基础回礼多五成，零头舍去。同时满足两站能获得两份基础回礼和额外信仰。收过河灯的带队人专长会增强。第 1、3、5 趟回程后可以改建，方案在本局保留。</p>'+
       '<h3>河灯来信</h3><p>点河灯或按 L。旋转风向标把信送到一个渡口，沿途可拾取萤火。每天清晨解锁一封，漏掉的信可以在长冬结束前补送。信匣里能重读回信。</p>'+
       '<h3>等一等</h3><p>引导结束后，可从今日风向快进到下一个事件。再次点击可提前停止，恢复先前的速度。</p>'+
       '<p>按数字键切换。点今日风向可收起卡片。托梦和风语在次日清晨散去，吃饭和休息仍可能更重要。</p>'+row(btn('返回','settings'))
@@ -530,6 +539,7 @@ $('#daily').onclick=e=>{
   else if(button.dataset.find)locate(button.dataset.find)
   else $('#daily').classList.toggle('fold')
 }
+$('#inn').onclick=()=>showPanel('inn')
 $('#river').onclick=()=>showPanel('river')
 $('#roster').onclick=()=>showPanel('roster')
 $('#journal').onclick=()=>{
@@ -624,6 +634,9 @@ function hover(e){
   const hint=$('#hint');
   mouse=e.pointerType==='touch'?null:worldPoint(e);
   const msg=wishAt(e),obj=msg?.actor||(mouse&&tool===0&&!dragging&&hit(mouse));
+  if(!obj&&mouse&&!dragging&&!tool&&sim.mode==='story'&&isInn(mouse)){
+    canvas.style.cursor='pointer';hint.hidden=true;return
+  }
   canvas.style.cursor=dragging?'grabbing':obj?'pointer':'';
   if(!obj){hint.hidden=true;return;}
   hint.textContent=msg?obj.name+' · '+msg.text:obj.k==='person'?obj.name+' · '+task(obj):labels[obj.k];
@@ -673,7 +686,11 @@ function release(e){
   if(stroke&&e.type==='pointerup'&&!multi&&!stroke.pan){
     if(!tool&&!dragging){
       if(readingBubble)setTimeout(()=>$('#hint').hidden=true,1600)
-      else inspect(wishAt(e)?.actor??hit(worldPoint(e))??null)
+      else{
+        const pt=worldPoint(e),picked=wishAt(e)?.actor??hit(pt)
+        if(!picked&&sim.mode==='story'&&isInn(pt))showPanel('inn')
+        else inspect(picked??null)
+      }
     }
     else if(tool&&stroke.last==null)paint(worldPoint(e));
   }
@@ -735,6 +752,7 @@ window.addEventListener('keydown',e=>{
   if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed,true);}
   else if(code==='escape'){if(selected)inspect(null);else setTool(0);}
   else if(shortcut(sim.mode==='story',code)>=0)setTool(shortcut(sim.mode==='story',code));
+  else if(code==='j'&&sim.mode==='story'&&!e.repeat)showPanel('inn');
   else if(code==='l'&&sim.mode==='story'&&!e.repeat)showPanel('river');
   else if(code==='h')$('#home').click();
   else if(code==='z'&&!e.shiftKey&&!e.repeat){e.preventDefault();rewind();}

@@ -4,9 +4,21 @@
 
 ## 开始游戏
 
-[下载 M7《河灯来信》单文件试玩版](playtest/windvale-M7.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
+[下载 M8《风驿重开》单文件试玩版](playtest/windvale-M8.html) · [试玩记录和观察清单](docs/PLAYTEST.md)
 
 在 GitHub 文件页点右上角的下载按钮。把保存的 HTML 发给朋友，用电脑浏览器打开即可。
+
+## 风驿重开
+
+一头灰驴停在驿门前。背上驮着两只空碗，碗底各刻了一个地名。
+
+在故事模式读完开场，点“风驿”或按 J。请小禾带队，装上麦饼，看看渡口粥棚愿意回赠多少木材。再装一份石钉，看看两站一起送要多花什么、又能带回什么。出发前随时可以卸货换人。想给哪个村民帮把手，可以先给他寄一盏河灯。
+
+![风驿首趟装车，两站都备齐了](docs/img/inn-m8.png)
+
+九趟驮队里有三次改建机会，每次二选一。回程时，留意谁捎来新消息。下次点“驿历”可以重读，也能看到哪天再出发。第一天修好西河桥可提前跑第二趟。错过的旅程在长冬结束前都能补上。
+
+[玩家反馈与功能取舍](docs/RESEARCH-M8.md) · [试玩截图与验证](docs/REVIEW-M8.md) · [保留的 M7 试玩版](playtest/windvale-M7.html)
 
 ## 河灯来信
 
@@ -30,4 +42,4 @@
 
 [设计](docs/DESIGN.md) · [决定与参数](docs/DECISIONS.md) · [验收记录](docs/REVIEW.md) · [M5 评审](docs/REVIEW-M5.md) · [M6 评审](docs/REVIEW-M6.md) · [M6.1 试玩改进](docs/REVIEW-M6.1.md) · [M7 河灯来信](docs/REVIEW-M7.md) · [朋友试玩指南](docs/PLAYTEST.md) · [结局分布](docs/endings-report.md) · [节奏报告](docs/pacing-report.md)
 
-修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js`、`endings.js` 和 `river.js` 开始。河道布局在 `currents.js`。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。
+修改故事可从 `src/content/` 的 `characters.js`、`wishes.js`、`storylets.js`、`lines.js`、`endings.js`、`river.js` 和 `inn.js` 开始。河道布局在 `currents.js`。数值在 `balance.js`。默认完全离线。可选叙事接口的请求格式见 [验收记录](docs/REVIEW.md#api)。

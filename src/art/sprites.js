@@ -429,6 +429,71 @@ export const Art = (() => {
     oval(9,14,8,7,edge);oval(9,14,7,6,'#ead19d');rect(4,2,11,7,cream)
     box(3,7,13,2,oak);line(8,17,12,11,oak,2);dot(8,12,cut,2)
   })
+  sprite('wagon',36,30,()=>{
+    line(0,21,13,21,edge,2)
+    rect(5,12,30,11,oak);rect(6,4,27,15,'#f1c28b')
+    rect(9,2,20,3,cut);box(10,4,19,2,'#ffe5ae')
+    box(7,7,25,11,'#c25c36')
+    for(let i=0;i<5;i++){
+      const x=5+6*i
+      rect(x,6,6,7,i%2?cream:'#e15534')
+      box(x+1,7,4,2,i%2?'#fff9e3':'#ff9959')
+      box(x+1,12,4,2,i%2?cut:'#aa362a')
+    }
+    rect(10,14,5,5,cream);rect(24,14,5,5,cream)
+    rect(18,15,4,6,timber);box(6,20,27,1,cut)
+    for(const x of [11,28]){
+      oval(x,24,5,5,edge);oval(x,24,3,3,cut)
+      box(x-2,23,5,3,oak);dot(x,24,cream)
+    }
+  })
+  sprite('mule',34,30,()=>{
+    const grey='#777584',light='#b9b5ad'
+    for(const x of [8,13,20,25]){box(x,18,3,10,edge);box(x,19,2,7,grey)}
+    line(29,12,32,22,edge,2);box(31,21,3,4,edge)
+    oval(19,15,11,6,edge);oval(19,15,10,5,grey)
+    rect(13,9,12,9,'#ba3927');box(14,15,10,1,'#ffc959');rect(15,6,9,6,cut)
+    rect(8,8,5,11,grey);rect(4,1,3,8,light);line(11,6,14,1,edge,3);line(12,6,14,2,light)
+    rect(3,6,9,9,grey);rect(0,12,9,6,light);box(3,8,2,5,light)
+    box(6,9,2,2,edge);dot(2,14,edge);box(8,12,2,5,'#cb4b32');dot(9,17,cream,2)
+  })
+  sprite('cake',24,24,()=>{
+    for(const [x,y] of [[10,14],[14,9]]){
+      oval(x,y,9,7,edge);oval(x,y,8,6,oak);oval(x,y-1,8,5,cut);oval(x,y-2,7,4,'#ffdb85')
+      for(let j=-4;j<6;j+=4)line(x+j,y,x+j+2,y-4,oak)
+    }
+  })
+  sprite('coal',24,24,()=>{
+    for(const [x,y] of [[11,6],[5,10],[18,9],[12,11]]){
+      oval(x,y,5,4,edge);oval(x,y-1,4,3,'#58505c');box(x-2,y-3,4,1,'#9593ac')
+    }
+    rect(3,11,18,11,oak);rect(1,10,22,4,cut)
+    for(let i=4;i<21;i+=4)box(i,14,2,6,cut)
+    box(3,17,18,2,timber)
+  })
+  sprite('nails',24,24,()=>{
+    for(const [x,y] of [[4,9],[11,5],[18,8]]){
+      line(x+2,y,x-2,y+13,edge,3);line(x+2,y,x-2,y+12,'#9a9caf',2)
+      rect(x-3,y-3,9,5,'#bcc4ce');box(x-2,y-2,6,1,cream)
+    }
+  })
+  sprite('soup',24,24,()=>{
+    rect(7,18,10,5,edge);oval(12,14,10,7,edge);oval(12,14,9,6,'#239496')
+    oval(12,12,11,5,edge);oval(12,12,10,4,cream);oval(12,12,8,3,'#d8672a')
+    dot(8,11,'#8cac30',2);dot(13,12,'#ffd453',2);line(16,11,22,5,timber,2)
+    for(const x of [8,13]){line(x,6,x+2,4,cream);line(x+2,4,x,1,cream)}
+  })
+  sprite('kit',24,24,()=>{
+    rect(7,2,10,7,timber);box(9,4,6,4,cream)
+    rect(2,6,20,16,oak);rect(1,6,22,8,cut)
+    box(3,7,18,2,'#ffda8b')
+    for(const x of [6,16]){box(x,7,2,14,timber);rect(x-1,12,4,5,cream)}
+  })
+  sprite('felt',24,24,()=>{
+    rect(2,5,20,16,'#40908e');rect(1,4,21,12,'#69bbb2')
+    box(3,5,18,2,'#aff3cf');box(3,12,18,2,cream)
+    rect(9,4,5,17,'#d34b34');box(10,6,2,8,'#ffad60');box(3,17,5,2,'#23556a')
+  })
   sprite('lantern',24,26,()=>{
     const ink='#4c2631',red='#b34131',gold='#ffc359'
     oval(12,20,11,3,ink);oval(12,19,10,2,'#e27348')
