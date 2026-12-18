@@ -8,16 +8,15 @@ import { feedback } from './sim/support.js'
 import { rng } from './sim/rng.js'
 import { cast } from './content/characters.js'
 import { lean,impression } from './content/lines.js'
-import { village } from './content/endings.js'
-import { script } from './content/storylets.js'
-import { fog } from './story/query.js'
-import { summary,book } from './ui/panels.js'
+import { journal as journalPages } from './ui/journal.js'
+import { portrait } from './art/portraits.js'
+import { fog,westBridge } from './story/query.js'
 import { clearSpeech,configure,controls,diary,fillForm,moveSpeech,say } from './ui/narration.js'
 import { dialogue } from './ui/dialogue.js'
 import { showMenu } from './ui/menu.js'
 import { B } from './content/balance.js'
 import { season } from './sim/seasons.js'
-import { saveKey } from './sim/save.js'
+import { browserProgress } from './ui/progress.js'
 import { inspector } from './ui/inspector.js'
 import { price } from './sim/commands.js'
 import { W, H, MX, MY, floor, round, clamp, cell, X, Y, dist, labels, pictures, clockText, day, isAnimal, widthInTiles } from './sim/grid.js'
@@ -45,7 +44,8 @@ const shapes={
 const svg=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+shapes[k]+'"/></svg>';
 const canvas=$('#world'),c=canvas.getContext('2d',{alpha:false}),map=$('#map'),mc=map.getContext('2d');
 
-const recorder=localRecorder()
+const recorder=localRecorder(),progress=browserProgress()
+const westX=(X(westBridge[0])+X(westBridge.at(-1)))/2,westY=Y(westBridge[0])
 const previous=new Map()
 let sim,ground,particles=[],visible=[];
 let manualNight=null,pressTimer,readingBubble=false
@@ -106,6 +106,7 @@ function render(){
   }
   const rate=playback(sim,speed,manualNight)
   if(rate>=5&&!$('#speech').hidden)clearSpeech()
+  updateWest()
   moveSpeech(sim,cx,cy,vw,vh)
   visible=drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,speed:rate,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
 }
@@ -127,8 +128,17 @@ function setTool(n){
   if(!tools[n])return
   tool=n;brush=1;blueprint=sim.mode==='story'&&n===4;
   if(sim.mode==='story'&&selected?.k==='person')recipient=selected.id
-  if((sim.mode==='story'?[3,4].includes(n):n===6)&&!explained){toast(feedback.plan.text);explained=true}
+  const building=lesson(sim)?.kind==='build'
+  if((sim.mode==='story'?[3,4].includes(n):n===6)&&!explained&&!building){toast(feedback.plan.text);explained=true}
   mode=tools[n][2][0];
+  if(building&&mode==='dream'){
+    recipient=sim.people.find(p=>p.name==='阿木').id
+    taskChoice='build'
+  }
+  if(building&&blueprint&&!sim.bridgeBy&&!sim.sites.some(o=>o.west)){
+    mode='bridge'
+    focusWest()
+  }
   if(sim.mode==='story'&&mode==='rain'){
     inspect(null)
     act({type:'rain'})
@@ -140,11 +150,13 @@ function setTool(n){
   if(n)inspect(null);
   document.querySelectorAll('#tools button').forEach((b,i)=>{b.classList.toggle('active',n===i);b.setAttribute('aria-pressed',n===i);});
   options();
+  if(building&&blueprint)$('#options [data-mode=bridge]')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 function options(){
   const el=$('#options'),items=tools[tool][2];
   el.dataset.unlocked=sim.earned
   if(['dream','whisper'].includes(mode)){
+    if(mode==='whisper'&&recipient===friend)friend=sim.people.find(p=>p.id!==recipient)?.id
     el.hidden=false
     el.innerHTML=offerForm(sim,mode,recipient,friend,place,taskChoice,labels)
     return
@@ -161,6 +173,7 @@ function options(){
 let priorLog='';
 function updateHUD(){
   recorder.scan(sim)
+  document.body.classList.toggle('canUndo',sim.commands.history.length>0)
   drawDay($('#daily'),sim,icon)
   drawNeeds($('#needs'),attention(sim),icon)
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
@@ -198,16 +211,14 @@ function init(){
 function openMenu(){
   recorder.stop()
   atMenu=true
-  let data;
-  try{data=JSON.parse(localStorage.getItem(saveKey));}catch{}
-  const resume=[1,2].includes(data?.version)
-  showMenu(panel,icon,resume,mode=>{
+  const slots=progress.load()
+  showMenu(panel,icon,slots,progress,recorder,mode=>{
     atMenu=false
-    if(mode==='continue')loadGame(data)
-    else if(mode==='story'||sim.t!==B.start||sim.mode!==mode||sim.commands.history.length)loadGame(null,571,mode)
+    const data=slots[mode]
+    loadGame(data,571,mode)
     setTool(0);setSpeed(1);updateHUD();render()
     recorder.begin(sim,speed)
-    if(mode==='continue'&&data.version===1)save()
+    if(data?.version===1)save()
     if(sim.scenes.length)playScene()
   })
 }
@@ -227,6 +238,12 @@ function inspect(p){
     '<div id="stats"></div>'+(person?'<h3>'+(sim.mode==='story'?'托梦 · 明早散去':'优先任务')+'</h3><div id="goals">'+priorities(p.priority)+'</div>':'')+
     (person?'<p id="diary"></p>':'')+
     (animal||person?'<div class="rule"></div>'+row(btn('跟随视角','follow')):'')+(person?'<section id="thinking"></section>':'');
+  if(p.story){
+    const img=detail.querySelector('h2 img')
+    img.className='face'
+    img.src=portrait(p.name,p.mood<40?'low':p.mood>75?'happy':'calm')
+  }
+  detail.scrollTop=0
   if(person)diary(sim,p,$('#diary'))
   updateHUD();
 }
@@ -258,7 +275,7 @@ function updateDetail(){
     $('#stats').innerHTML='<p>'+desc[p.k]+'</p>'+extra;
   }
 }
-function showPanel(screen){
+function showPanel(screen,tab=0){
   if(!panel.open||panel.dataset.screen!==screen)recorder.panel(screen)
   panel.dataset.screen=screen
   let html='';
@@ -266,12 +283,12 @@ function showPanel(screen){
   if(screen==='settings'){
     html=heading('grass','游戏设置')+
       row(btn(sound?'声音 · 开':'声音 · 关','sound',sound),btn('想法气泡','thoughts',showThoughts),btn('世界动态','feed',showFeed))+
-      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster')):'')+
+      (sim.mode==='story'?row(btn('头顶名字','names',sim.settings.names!==false),btn('夜里快进','fastNight',sim.settings.fastNight!==false),btn('初次引导','guide',sim.settings.guide!==false),btn('角色名册','roster'),btn('风的记忆','journal')):'')+
       (sim.mode==='sandbox'?'<h3>沙盒</h3>'+row(btn('神力免费','free',sim.settings.free),btn('生存压力','survival',sim.settings.survival)):'')+
       '<h3>试玩记录</h3>'+row(btn('试玩记录 · '+(recorder.enabled?'开':'关'),'record',recorder.enabled),btn('导出 JSON','exportLog'),btn('清空并关闭','clearLog'))+
-      '<p class="privacy">'+(recorder.temporary?'浏览器禁止存储，请在关闭前导出。':'只存于本机，不会上传。')+'记录操作时间、面板、速度、空档、意图和记忆。</p>'+
+      '<p class="privacy">'+(recorder.data.sessions.length?'已记录 '+recorder.data.sessions.length+' 段。':'')+(recorder.temporary?'浏览器禁止存储，请在关闭前导出。':'只存于本机，不会上传。')+'记录操作时间、面板、速度、空档、意图和记忆。</p>'+
       '<h3>文字与声音</h3>'+row(btn('日记与闲聊接口','narrative'),btn('回到主菜单','menu'))+
-      '<h3>世界存档</h3><p>进度会自动保存在当前浏览器。手动存档可保留一个独立的进度。</p>'+
+      '<h3>世界存档</h3><p>'+(progress.temporary?'进度暂存于本页，刷新或关闭会丢失本次更改。':'故事与沙盒分开自动保存，每种模式还可保留一份手动存档。')+'</p>'+
       row(btn('手动存档','save'),btn('读取存档','restore'),btn('新世界','new'))+
       '<div class="rule"></div>'+row(btn('玩法说明','help'),btn('继续游戏','close',true));
   }
@@ -279,14 +296,7 @@ function showPanel(screen){
     html=heading('book','叙事设置')+controls+row(btn('返回','settings'),btn('保存设置','configure',true))
   }
   if(screen==='journal'){
-    const result=sim.result
-    const upcoming=sim.people.flatMap(p=>p.wishes.map(w=>({who:p.name,text:w.text})))
-    const bridge=sim.bridgeBy?'西河桥已经修好。':'西河桥断了。放下木桥蓝图，备好 16 木材和 6 石料，邀阿木优先建造。也可以直接放置木桥。'
-    html=heading('bell',result?.title??'风的记忆')+(result?
-      summary(result)+book([village[result.title],...result.epilogues])+row(btn('回到主菜单','menu'),btn('看看山谷','close',true)):
-      '<p>'+bridge+'</p><p>第 13 天长冬会来，持续六日。请留足粮食和柴火，替大家备好屋檐，也留出围炉相伴的夜晚。</p>'+
-      '<h3>还在等待的愿望</h3>'+book(upcoming))+
-      '<h3>已找回 · '+sim.fragments.length+' / 20</h3>'+book(sim.fragments.map(f=>script[f.scene]))
+    html=heading('bell',sim.result?.title??'风的记忆')+journalPages(sim,tab,icon,btn,row)
   }
   if(screen==='help'){
     html=heading('book','玩法说明')+
@@ -316,21 +326,23 @@ function showPanel(screen){
   }
   if(screen==='new'||screen==='restore'){
     if(screen==='restore'&&!readManual()){panel.close();toast('还没有手动存档');return;}
-    html=heading('grass',screen==='new'?'生成新世界':'读取存档')+'<p>这会替换当前的自动进度。手动存档仍会保留。</p><div class="rule"></div>'+row(btn('取消','settings'),btn('确认','confirm-'+screen,true));
+    html=heading('grass',screen==='new'?'生成新世界':'读取存档')+'<p>这会替换当前模式的自动进度。另一种模式和手动存档仍会保留。</p><div class="rule"></div>'+row(btn('取消','settings'),btn('确认','confirm-'+screen,true));
   }
   panel.innerHTML=html;
-  if(screen==='journal')panel.querySelector('h2 img').style.transform='rotate('+lean(sim.axes)*30+'deg)'
+  if(screen==='journal'){
+    panel.querySelector('h2 img').style.transform='rotate('+lean(sim.axes)*30+'deg)'
+    const assigned=panel.querySelector('[data-action=reserveWest].active')
+    if(assigned)assigned.disabled=true
+  }
   if(screen==='narrative')fillForm()
   if(!panel.open){keys.clear();panel.showModal();}
   panel.scrollTop=0;
 }
 function save(manual=false){
-  if(atMenu)return false
-  try{localStorage.setItem(saveKey+(manual?'-manual':''),JSON.stringify(sim.snapshot()));return true;}
-  catch{return false;}
+  return !atMenu&&progress.write(sim.snapshot(),manual)
 }
 function readManual(){
-  try{return JSON.parse(localStorage.getItem(saveKey+'-manual'));}catch{return null;}
+  return progress.load(true)[sim.mode]
 }
 function act(cmd,group){
   const result=sim.commands.execute(cmd,group)
@@ -351,10 +363,22 @@ function handleAction(e){
   const action=b.dataset.action;
   if(action==='close'){if(panel.open)panel.close();else inspect(null);}
   else if(action==='menu'){
-    if(save()){panel.close();inspect(null);setTool(0);openMenu()}
-    else toast('进度未能保存')
+    save();panel.close();inspect(null);setTool(0);openMenu()
   }
-  else if(action==='record'){
+  else if(action.startsWith('page-')){
+    showPanel('journal',Number(action.slice(5)))
+  }else if(action==='west'||action==='planWest'){
+    panel.close();inspect(null);setTool(action==='west'?0:4)
+    if(action==='planWest'){
+      mode='bridge';options()
+      $('#options [data-mode=bridge]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+    }
+    focusWest()
+  }else if(action==='reserveWest'){
+    const site=sim.sites.find(o=>o.west)
+    if(site&&!site.assigned)act({type:'allocate',id:site.id})
+    showPanel('journal')
+  }else if(action==='record'){
     recorder.enable(!recorder.enabled,sim,speed)
     showPanel('settings')
   }else if(action==='exportLog')recorder.download()
@@ -371,7 +395,7 @@ function handleAction(e){
   else if(action==='thoughts'){clearSpeech();showThoughts=!showThoughts;showPanel('settings');}
   else if(action==='feed'){showFeed=!showFeed;updateHUD();showPanel('settings');}
   else if(action==='save'){
-    const ok=save(true);panel.close();toast(ok?'手动存档已保存':'浏览器存储空间不足或不可用');
+    const ok=save(true);panel.close();toast(ok?'手动存档已保存':'仅保存在当前页面，请勿刷新或关闭');
   }else if(action.startsWith('confirm-')){
     const data=action==='confirm-restore'?readManual():null;
     panel.close();recorder.stop();loadGame(data,1+floor(rng(sim.seed+1)()*999999),sim.mode);setTool(0);setSpeed(1);recorder.begin(sim,speed);updateHUD();save();
@@ -447,8 +471,12 @@ $('#needs').onclick=e=>{
 $('#daily').onclick=e=>{
   const button=e.target.closest('button')
   if(!button)return
-  if(button.dataset.step==='skipAll')act({type:'setting',key:'guide',value:false})
-  else if(button.dataset.step)act({type:button.dataset.step})
+  if(button.dataset.step==='west'){inspect(null);setTool(0);focusWest();showPanel('journal')}
+  else if(button.dataset.step==='skipAll')act({type:'setting',key:'guide',value:false})
+  else if(button.dataset.step){
+    const step=button.dataset.step
+    if(act({type:step})&&step==='bell'&&innerWidth<=600)inspect(null)
+  }
   else if(button.dataset.find)locate(button.dataset.find)
   else $('#daily').classList.toggle('fold')
 }
@@ -473,7 +501,10 @@ $('#tools').onclick=e=>{
 }
 $('#options').onchange=e=>{
   const {value,dataset}=e.target
-  if(dataset.choose==='村民')recipient=+value
+  if(dataset.choose==='村民'){
+    recipient=+value
+    if(mode==='whisper'&&recipient===friend)options()
+  }
   if(dataset.choose==='同伴')friend=+value
   if(dataset.choose==='地点')place=value
   if(dataset.choose==='心意')taskChoice=value
@@ -490,12 +521,35 @@ $('#options').onclick=e=>{
   if(b.dataset.plan)blueprint=b.dataset.plan==='yes'
   else if(b.dataset.mode){
     mode=b.dataset.mode;brush=1;
+    if(sim.mode==='story'&&mode==='bridge'&&!sim.bridgeBy&&
+      (Math.abs(cx-westX)+68>vw/2||Math.abs(cy-westY)>vh/4))focusWest()
     if(mode==='rain'||mode==='sun'){
       if(act({type:mode}))toast(sim.rain?'开始降雨 · 作物加速生长':'已切换为晴天')
     }
   }else if(b.dataset.size)brush=+b.dataset.size;
   options();
 };
+function focusWest(){
+  stopFollowing()
+  cx=westX;cy=westY;z=1;resize()
+}
+function updateWest(){
+  const pin=$('#westPin')
+  const visible=sim.mode==='story'&&mode==='bridge'&&!sim.bridgeBy&&(!blueprint||!sim.sites.some(o=>o.west))
+  pin.hidden=!visible
+  if(!visible)return
+  const x=(.5+(westX-cx)/vw)*innerWidth,y=(.5+(westY-cy)/vh)*innerHeight
+  pin.style.left=x+'px';pin.style.top=y+'px'
+  pin.style.width=Math.max(106,Math.min(260,westBridge.length*16*innerWidth/vw))+'px'
+  const text=blueprint?'在这里放木桥蓝图':'显化木桥 · '+price(sim,'bridge')+' 信仰'
+  if(pin.getAttribute('aria-label')!==text)pin.setAttribute('aria-label',text)
+}
+$('#westPin').onclick=()=>{
+  if(panel.open||sim.scenes.length||mode!=='bridge'||sim.bridgeBy)return
+  if(act(blueprint?{type:'blueprint',kind:'bridge',cell:westBridge[3]}:{type:'bridge',cell:westBridge[3]})){
+    setTool(0);chime(520,.06,.17)
+  }
+}
 function worldPoint(e){
   return {x:cx+(e.clientX/innerWidth-.5)*vw,y:cy+(e.clientY/innerHeight-.5)*vh};
 }
@@ -537,7 +591,7 @@ function paint(pt){
   }
   const target=cell(pt.x,pt.y);
   if(blueprint){
-    if(stroke.last==null)act({type:'blueprint',kind:mode,cell:target})
+    if(stroke.last==null&&act({type:'blueprint',kind:mode,cell:target})&&mode==='bridge'&&sim.mode==='story'&&westBridge.includes(target))setTool(0)
     stroke.last=target;return
   }
   if(stroke.last===target)return;
@@ -624,7 +678,7 @@ function navigate(e){
 map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);navigate(e);};
 map.onpointermove=e=>{if(map.hasPointerCapture(e.pointerId))navigate(e);};
 window.addEventListener('keydown',e=>{
-  if(panel.open)return;
+  if(panel.open||e.target.matches?.('select,input,textarea')||e.repeat&&/^[1-9]$/.test(e.key))return;
   const code=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&code!=='z')return;
   if(code===' '){e.preventDefault();if(!e.repeat)setSpeed(speed?0:lastSpeed,true);}

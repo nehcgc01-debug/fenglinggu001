@@ -24,7 +24,7 @@ export class Playtest {
   enable(value,s,speed){
     if(value===this.enabled)return
     this.enabled=value
-    if(value)this.begin(s,speed)
+    if(value&&s)this.begin(s,speed)
     else this.stop()
     this.persist()
   }
