@@ -46,7 +46,7 @@ export function fulfill(s,kind,by,tx,only,settled){
       const msg=(by==='god'?'守护神':by)+'回应了'+p.name+'的心愿 · '+w.text
       remember(s,p,msg,tx)
       s.event('heart',msg,s.t,tx)
-      s.emit(p,'heart','+'+B.reward)
+      s.emit(p,'heart','+'+B.reward,!!p.story)
     }
   }
 }

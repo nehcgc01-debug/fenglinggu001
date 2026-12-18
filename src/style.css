@@ -301,3 +301,21 @@ body.paint #roster,body:has(#detail:not([hidden])) #roster{display:none}
 @media(max-width:900px){#roster{top:140px}}
 @media(max-width:600px){#roster{top:124px;left:162px;padding:2px 7px}.leadRow img{width:44px}.ties{font-size:11px}}
 @media(max-height:570px){#roster{display:none}}
+#needs{position:absolute;left:var(--gap);top:calc(var(--gap) + 136px);width:234px;overflow:auto;max-height:32dvh;padding:5px 10px 9px;scrollbar-width:thin}
+#needs button{width:100%;justify-content:flex-start;gap:7px;line-height:1.5;padding:3px 0;text-align:left;font-size:12px}
+#needs button:hover{color:#ffdb76}
+#needs b,#needs .needHead{color:var(--gold)}
+#needs .needHead{font-size:14px}
+#needs .needHead small{margin-left:auto}
+#needs .needHead:after{content:'⌃'}
+#needs.fold .needHead:after{content:'⌄'}
+#needs img{width:18px;height:18px}
+#needs span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+#needs.fold [data-find],body:has(#detail:not([hidden])) #needs,body.paint #needs{display:none}
+body:has(#needs:not([hidden])) .entry{max-width:275px}
+@media(max-width:900px){#needs{top:190px;width:182px}}
+@media(max-width:600px){
+  #needs{top:auto;bottom:98px;width:min(56vw,210px);max-height:19dvh}
+  body:has(#needs:not([hidden])) #feed{display:none}
+}
+@media(max-height:570px){#needs{display:none}}

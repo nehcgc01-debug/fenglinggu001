@@ -1,4 +1,4 @@
-import { moments } from '../content/moments.js'
+import { activeMoment,attention,bubble,drawParticles } from '../ui/attention.js'
 import { fog } from '../story/query.js'
 import { winter,seasonIndex } from '../sim/seasons.js'
 import { B } from '../content/balance.js'
@@ -49,7 +49,7 @@ function shadow(c,o){
   }
   c.drawImage(img,round(x)-40,round(y)-25)
 }
-export function drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen}){
+export function drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,speed=1,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen}){
 function drawImg(id,x,y,w,h,flip=false){
   const img=Art[id];if(!img)return;
   w=round(w||img.width);h=round(h||img.height);
@@ -102,11 +102,20 @@ function drawObject(o,t){
     }
   }
 }
-function thought(p,t){
-  const x=round(p.x),y=round(p.y-(p.story?63:43)+Math.sin(t*3+p.id));
+function thought(m,t){
+  const x=m.x,y=m.y+round(Math.sin(t*1.8+m.actor.id))
+  if(m.urgent){
+    const pulse=round(1+Math.sin(t*1.4+m.actor.id))
+    box(x-13-pulse,y-pulse,27+pulse*2,19+pulse*2,'#ffdb6f66')
+    box(x-12,y,25,18,'#472920');box(x-14,y+3,29,12,'#472920')
+    box(x-11,y+1,23,16,'#ffdb71');box(x-13,y+4,27,10,'#ffdb71')
+    box(x-10,y+2,21,13,'#fffad9');box(x-2,y+18,5,2,'#472920');box(x-1,y+17,3,2,'#ffdb71')
+    drawImg(m.icon,x,y+15,15,13)
+    return
+  }
   box(x-8,y,17,15,'#452e29');box(x-10,y+2,21,11,'#452e29');box(x-1,y+15,5,2,'#452e29');box(x,y+17,2,2,'#452e29');
   box(x-7,y+1,15,13,'#fffbdc');box(x-9,y+3,19,9,'#fffbdc');box(x,y+14,3,2,'#fffbdc');
-  drawImg(p.wishes[0]?.icon??p.idea,x,y+13,12,11);
+  drawImg(m.icon,x,y+13,12,11);
 }
 function ring(x,y,w,h,col){
   for(let i of [-1,1])for(let j of [-1,1]){
@@ -187,7 +196,7 @@ function ring(x,y,w,h,col){
   }
   wind(c,sim,l,u,vw,vh,t)
   if(sim.mode==='story'){
-    const last=sim.moments.at(-1),scene=last&&sim.t-last.t<B.exchange?moments[last.id]:null
+    const scene=activeMoment(sim)
     for(const p of sim.people){
       if(!p.story)continue
       const x=round(p.x),y=round(p.y)
@@ -206,16 +215,18 @@ function ring(x,y,w,h,col){
       c.restore()
     }
   }
-  if(showThoughts)for(const p of sim.people)if((p.wishes.length||p.thought>0)&&p!==selected)thought(p,t);
+  if(showThoughts){
+    const rows=attention(sim)
+    for(const p of sim.people){
+      const m=bubble(sim,p,rows,speed,selected)
+      if(m)thought(m,t)
+    }
+  }
   if(selected){
     const img=Art[spriteOf(selected)];
     ring(selected.x,selected.y-img.height/2,round(img.width/2)+1,round(img.height/2)+1,'#ffef83');
   }
-  for(const p of particles){
-    c.globalAlpha=clamp(1.65-p.age,0,1);drawImg(p.img,p.x,p.y-p.age*9,12,12);
-    if(p.label){c.font='bold 9px monospace';c.lineWidth=2;c.strokeStyle='#3c2720';c.strokeText(p.label,p.x+8,p.y-p.age*9-3);c.fillStyle='#ffed85';c.fillText(p.label,p.x+8,p.y-p.age*9-3);}
-  }
-  c.globalAlpha=1;
+  drawParticles(c,particles,speed,selected,drawImg,clamp)
   if(mouse&&!dragging&&!panelOpen){
     if(tool!==0&&!['sun','rain','dream','whisper'].includes(mode)){
       const i=cell(mouse.x,mouse.y),x=X(i),y=Y(i);

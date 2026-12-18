@@ -1,3 +1,4 @@
+import { attention,drawNeeds,routine,bubble } from './ui/attention.js'
 import { playback,nightOf } from './sim/clock.js'
 import { roster } from './ui/roster.js'
 import { drawDay } from './ui/day.js'
@@ -44,7 +45,7 @@ const canvas=$('#world'),c=canvas.getContext('2d',{alpha:false}),map=$('#map'),m
 
 const previous=new Map()
 let sim,ground,particles=[],visible=[];
-let manualNight=null
+let manualNight=null,pressTimer,readingBubble=false
 let speed=1,lastSpeed=1,tool=0,mode='inspect',brush=1,selected=null,follow=false;
 let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
@@ -60,10 +61,10 @@ function loadGame(data,seed=571,mode='sandbox'){
   friend=sim.people[0]?.id;place='河边';taskChoice='build'
   $('#roster').hidden=sim.mode!=='story'
   makeTools()
-  sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
+  sim.emit=(a,img,label,notice=false)=>particles.push({id:a.id,notice,x:a.x,y:a.y-26,img,label,age:0});
   sim.redraw=cells=>ground.refresh(cells);
   sim.onChoose=p=>{
-    if(showThoughts&&p.job==='chat'&&Math.abs(p.x-cx)<vw*.42&&Math.abs(p.y-cy)<vh*.37)say(sim,p)
+    if(showThoughts&&routine(playback(sim,speed,manualNight),selected,p.id)&&p.job==='chat'&&Math.abs(p.x-cx)<vw*.42&&Math.abs(p.y-cy)<vh*.37)say(sim,p)
   }
   sim.changed=()=>ground.map();
   cx=cy=0;z=1;selected=null;follow=false;
@@ -97,8 +98,10 @@ function render(){
     if(innerWidth<=600)cy-=vh*.155;
     limitCamera();
   }
+  const rate=playback(sim,speed,manualNight)
+  if(rate>=5&&!$('#speech').hidden)clearSpeech()
   moveSpeech(sim,cx,cy,vw,vh)
-  visible=drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
+  visible=drawWorld({previous,c,mc,sim,ground,cx,cy,vw,vh,selected,speed:rate,showThoughts,particles,mouse,dragging,tool,mode,brush,paintable,panelOpen:$('#panel').open});
 }
 const keys=new Set(),pointers=new Map();
 let dragging=false,stroke=null,multi=0,toastTimer=0;
@@ -150,6 +153,7 @@ function options(){
 let priorLog='';
 function updateHUD(){
   drawDay($('#daily'),sim,icon)
+  drawNeeds($('#needs'),attention(sim),icon)
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
   if(tool&&sim.mode==='story'&&Number($('#options').dataset.unlocked)!==sim.earned)options()
   $('#weather').title=sim.dry?'麦田干旱，盼着一场雨':''
@@ -409,6 +413,11 @@ function locate(name){
   if(!p)return
   setTool(0);cx=p.x;cy=p.y;limitCamera();inspect(p)
 }
+$('#needs').onclick=e=>{
+  const b=e.target.closest('button')
+  if(b?.dataset.find)locate(b.dataset.find)
+  else if(b)$('#needs').classList.toggle('fold')
+}
 $('#daily').onclick=e=>{
   const button=e.target.closest('button')
   if(!button)return
@@ -467,13 +476,21 @@ function hit(pt){
   }).reverse();
   return candidates.find(o=>o.k==='person')||candidates[0];
 }
+function wishAt(e){
+  if(!showThoughts||tool||dragging)return
+  const point=worldPoint(e),rows=attention(sim)
+  for(const p of sim.people){
+    const m=bubble(sim,p,rows,playback(sim,speed,manualNight),selected)
+    if(m?.text&&Math.abs(m.x-point.x)<=15&&Math.abs(m.y+9-point.y)<=14)return m
+  }
+}
 function hover(e){
   const hint=$('#hint');
   mouse=e.pointerType==='touch'?null:worldPoint(e);
-  const obj=mouse&&tool===0&&!dragging&&hit(mouse);
+  const msg=wishAt(e),obj=msg?.actor||(mouse&&tool===0&&!dragging&&hit(mouse));
   canvas.style.cursor=dragging?'grabbing':obj?'pointer':'';
   if(!obj){hint.hidden=true;return;}
-  hint.textContent=obj.k==='person'?obj.name+' · '+task(obj):labels[obj.k];
+  hint.textContent=msg?obj.name+' · '+msg.text:obj.k==='person'?obj.name+' · '+task(obj):labels[obj.k];
   hint.hidden=false;
   hint.style.left=clamp(e.clientX,hint.offsetWidth/2+4,innerWidth-hint.offsetWidth/2-4)+'px';
   hint.style.top=Math.max(e.clientY-23,60)+'px';
@@ -513,11 +530,15 @@ function paint(pt){
   }
 }
 function release(e){
+  clearTimeout(pressTimer)
   if(panel.open||sim.scenes.length)return
   if(!pointers.has(e.pointerId))return;
   pointers.delete(e.pointerId);
   if(stroke&&e.type==='pointerup'&&!multi&&!stroke.pan){
-    if(!tool&&!dragging){ const o=hit(worldPoint(e));inspect(o||null); }
+    if(!tool&&!dragging){
+      if(readingBubble)setTimeout(()=>$('#hint').hidden=true,1600)
+      else inspect(wishAt(e)?.actor??hit(worldPoint(e))??null)
+    }
     else if(tool&&stroke.last==null)paint(worldPoint(e));
   }
   if(!pointers.size){dragging=false;stroke=null;multi=0;canvas.style.cursor='';}
@@ -526,6 +547,10 @@ function release(e){
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
   if(panel.open||sim.scenes.length)return
+  readingBubble=false;clearTimeout(pressTimer)
+  if(e.pointerType==='touch'&&wishAt(e))pressTimer=setTimeout(()=>{
+    if(!dragging&&!multi){readingBubble=true;hover(e)}
+  },430)
   canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   $('#hint').hidden=true;
   if(pointers.size===2){multi=dist(...pointers.values())||1;stroke=null;mouse=null;return;}
@@ -547,6 +572,7 @@ canvas.onpointermove=e=>{
   if(!stroke)return;
   if(!dragging&&Math.hypot(e.clientX-stroke.x,e.clientY-stroke.y)>4)dragging=true;
   if(!dragging)return;
+  clearTimeout(pressTimer)
   if(!tool||stroke.pan){
     stopFollowing();cx-=(e.clientX-prev.x)*vw/innerWidth;cy-=(e.clientY-prev.y)*vh/innerHeight;limitCamera();
     canvas.style.cursor='grabbing';
@@ -587,7 +613,7 @@ window.addEventListener('pagehide',()=>save());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 let last=performance.now(),hudTime=0,saveTime=0;
 function playScene(){
-  keys.clear();pointers.clear();stroke=null;multi=0;dragging=false;mouse=null
+  clearTimeout(pressTimer);keys.clear();pointers.clear();stroke=null;multi=0;dragging=false;mouse=null
   if(sim.scenes[0]?.memory)chime(880*Math.pow(2,lean(sim.axes)),.025,2.2)
   if(sim.scenes.length)dialogue(panel,sim.scenes[0],()=>{
     sim.commands.execute({type:'read'})
