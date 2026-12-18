@@ -1,7 +1,7 @@
 import {parseArgs} from 'node:util'
 import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {strategies} from './bots/strategies.mjs'
+import {strategies as core} from './bots/strategies.mjs'
 import {storylets} from '../src/content/storylets.js'
 import {B} from '../src/content/balance.js'
 import {batch,row,outcomes,rates,echo,mean,ratio,pct} from './batch.mjs'
@@ -9,6 +9,7 @@ import {batch,row,outcomes,rates,echo,mean,ratio,pct} from './batch.mjs'
 const {values}=parseArgs({options:{runs:{type:'string',default:'50'}}})
 const runs=Number(values.runs)
 assert.ok(Number.isSafeInteger(runs)&&runs>0)
+const strategies=[...core,'跟随意图']
 const ids=storylets.filter(x=>!x.short).map(x=>x.id)
 const all=await batch(strategies.map(label=>({label})),runs)
 const groups=strategies.map(k=>all.filter(r=>r.label===k))
@@ -26,6 +27,10 @@ const eligible=o=>o.held&&o.E>=B.echoEngagement&&o.r>=B.echoLow&&o.r<=B.echoHigh
 const parts=[random.filter(eligible),random.filter(o=>!eligible(o))]
 lines.push('','|随机玩家|局数|回响|回响率|','|---|---|---|---|')
 parts.forEach((g,i)=>lines.push(row([i?'其他':'撑过长冬且参与度和倾向达标',g.length,g.filter(o=>o.title==='回响').length,pct(echo(g))])))
+const followers=groups[6]
+const total=followers.reduce((v,g)=>v+g.intents,0),done=followers.reduce((v,g)=>v+g.done,0)
+const extra=Number(mean(followers,'found'))-Number(mean(idle,'found'))
+lines.push('','跟随意图完成 '+done+'/'+total+' ('+pct(done/total)+')，比完全不管多 '+extra.toFixed(2)+' 片。')
 const md=lines.join('\n')+'\n'
 console.log(md)
 if(runs>=50){
@@ -38,5 +43,6 @@ if(runs>=50){
   assert.ok(pave.every(r=>!r.powers)&&jaccard<=.6)
   assert.ok(all.every(r=>!r.first||r.first>=r.action))
   assert.ok(echo(parts[0])>=.5&&echo(parts[1])<=.05)
+  assert.ok(done/total>=.8&&extra>=6)
   writeFileSync('docs/endings-report.md',md)
 }

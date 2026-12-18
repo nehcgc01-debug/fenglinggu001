@@ -23,7 +23,25 @@ function pave(v,act,p,kind,alone=false){
     act({type:'priority',id:q.id,value})
   act({type:'priority',id:p.id,value})
 }
+function follow(seed){
+  const draw=stream(seed^C.intentionSeed),seen=new Set()
+  let next=0
+  return (v,act)=>{
+    if(v.t<next)return
+    next=v.t+C.intentionInterval
+    for(const o of v.intentions){
+      const key=o.day+o.who+o.text
+      if(seen.has(key))continue
+      const p=v.people.find(q=>q.name===o.who)
+      if(o.friend)act({type:'priority',id:v.people.find(q=>q.name===o.friend).id,value:'visit'})
+      if(!o.friend&&draw()<.5&&miracle(v,act,o.kind)){seen.add(key);continue}
+      pave(v,act,p,o.kind,true)
+      seen.add(key)
+    }
+  }
+}
 export function player(label,seed,scale=1){
+  if(label==='跟随意图')return follow(seed)
   const draw=stream(seed),chance=draw(),attention=C.attentionMin+(1-C.attentionMin)*draw()
   const focus=new Map(),handled=new Set()
   const interval=({重度神迹:C.heavyInterval,偏爱小禾:C.favorInterval,全铺路:C.paveInterval,

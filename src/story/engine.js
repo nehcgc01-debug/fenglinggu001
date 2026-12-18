@@ -1,3 +1,4 @@
+import { publish,checkDay,noteTask } from './intentions.js'
 import { everyday } from '../content/lines.js'
 import { personal,returnWishes } from '../content/wishes.js'
 import { cast } from '../content/characters.js'
@@ -63,6 +64,8 @@ export function tickStory(s){
   if(s.t>=B.day*(B.seasonDays*3+B.longWinter)){finishStory(s);return}
   if(s.t===3*B.seasonDays*B.day)s.scenes.push(script.snow)
   if(s.t%B.day===0)askPersonal(s)
+  if(s.t%B.day===B.sunrise)publish(s)
+  checkDay(s)
   if(s.firstAction==null)return
   const q=query(s)
   for(const item of storylets)trigger(s,item,q)
@@ -76,7 +79,7 @@ export function schedule(s,p,offer){
     const task=p.priority
     const target={visit:bank,pack:s.list('home')[0],repair:s.list('home')[0],gather:s.list('camp')[0],
       tend:s.list('wheat').find(o=>o.growth<1),grind:s.list('mill')[0]}[task]
-    const active=p.wishes.some(w=>w.kind===task||task==='tend'&&w.kind==='rain')
+    const active=s.days.at(-1)?.items.some(o=>!o.done&&o.who===p.name&&(o.kind===task||task==='tend'&&o.kind==='rain'))||p.wishes.some(w=>w.kind===task||task==='tend'&&w.kind==='rain')
     if(task==='visit'&&hour>=B.ai.visitStart&&hour<B.ai.visitEnd&&p.story?.lastVisit!==day(s.t)){
       offer(task,target,0,0,'想在河边见一见朋友。','',B.meetTime,'',B.taskBonus)
     }else if(active&&task!=='visit'){

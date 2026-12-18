@@ -3,6 +3,7 @@ export const B = {
   heavyWinter:5,echoEngagement:18,returnDays:[8,10,12,14],echoLow:.35,echoHigh:.65,echoBonds:50,echoKeyWishes:3,personalBond:55,
   storyEvery:5, fogStep:36, duskBonus:200,craftBonus:148,helpBonus:94, materials:{bridge:[16,6],home:[18,8],camp:[5,2],fence:[3,0],mill:[16,12]},
   assistWindow:480,haul:8,haulTime:3,siteScore:145,carryBonus:105,taskBonus:186,
+  rainChance:.18,intentJoy:4,intentMiss:1,sunrise:110,reviewAt:410,
   visitors:4,drought:530,meetTime:48,
   unlock:{bridge:0,rain:0,grow:4,camp:4,fence:4,home:8,mill:12},
   longWinter:6,severity:1.15,heatExtra:2,winterFood:3,winterWood:13.2,winterBonds:45,

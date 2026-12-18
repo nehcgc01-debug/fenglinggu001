@@ -1,3 +1,4 @@
+import { drawDay } from './ui/day.js'
 import { feedback } from './sim/support.js'
 import { rng } from './sim/rng.js'
 import { cast } from './content/characters.js'
@@ -46,6 +47,7 @@ let vw,vh,z=1,cx=0,cy=0,scale,mouse=null,showThoughts=true,showFeed=true;
 let sound=false,audioCtx,nextNote=0,note=0;
 let atMenu=true,blueprint=false,explained=false
 function loadGame(data,seed=571,mode='sandbox'){
+  $('#daily').signature=null
   clearSpeech();previous.clear();sim=new Valley(seed,data,mode);ground=new Ground(sim);particles=[];
   sim.emit=(a,img,label)=>particles.push({x:a.x,y:a.y-26,img,label,age:0});
   sim.redraw=cells=>ground.refresh(cells);
@@ -124,6 +126,7 @@ function options(){
 }
 let priorLog='';
 function updateHUD(){
+  drawDay($('#daily'),sim,icon)
   if(selected?.k==='person'&&!sim.people.includes(selected)){inspect(null);return}
   if(tool&&sim.mode==='story'&&Number($('#options').dataset.unlocked)!==sim.earned)options()
   $('#weather').title=sim.dry?'麦田干旱，盼着一场雨':''
@@ -366,6 +369,17 @@ panel.addEventListener('click',e=>{
   handleAction(e);
 });
 detail.addEventListener('click',handleAction);
+function locate(name){
+  const p=sim.people.find(a=>a.name===name)
+  if(!p)return
+  setTool(0);cx=p.x;cy=p.y;limitCamera();inspect(p)
+}
+$('#daily').onclick=e=>{
+  const button=e.target.closest('button')
+  if(!button)return
+  if(button.dataset.find)locate(button.dataset.find)
+  else $('#daily').classList.toggle('fold')
+}
 $('#journal').onclick=()=>showPanel('journal')
 $('#settings').onclick=()=>showPanel('settings');
 $('#history').onclick=()=>showPanel('history');

@@ -1,3 +1,4 @@
+import { publish,morningWeather,closeDay } from '../story/intentions.js'
 import { startStory,tickStory,sandboxStory } from '../story/engine.js'
 import { fog } from '../story/query.js'
 import { arrival,crop,dawn,feel,livestock,winter } from './seasons.js'
@@ -17,7 +18,7 @@ export class Valley {
     this.seed=seed;this.next=1;this.t=B.start;this.rain=0;this.people=[];this.objects=[];this.animals=[];this.log=[];
     this.store={food:35,wood:24,stone:12};this.goal='all';this.cooldown=0;this.arrival=0;
     this.ground=Array(W*H).fill('grass');this.edits={};
-    this.firstAction=null;this.assists=[];this.sites=[];this.builds=[];this.dry=false;this.lastWater=this.t
+    this.days=[];this.weather=null;this.firstAction=null;this.assists=[];this.sites=[];this.builds=[];this.dry=false;this.lastWater=this.t
     this.fragments=[];this.fired={};this.scenes=[];this.bridgeBy=null;this.result=null
     this.mode=mode;this.settings={free:false,survival:false};
     this.interventions=[];this.fulfilled=[];this.axes={guard:0,release:0};
@@ -44,6 +45,7 @@ export class Valley {
     this.departures??=0
     for(const k of ['eggs','wool','reserve','flour'])this.store[k]??=0
     this.index();
+    if(this.mode==='story'&&!this.weather){morningWeather(this);publish(this)}
   }
   river(y){return -208+46*Math.sin(y/52)+20*Math.sin(y/103)+8*Math.sin(y/25);}
   elevation(x,y){
@@ -242,10 +244,11 @@ export class Valley {
     this.t+=dt;this.cooldown-=dt;this.rain=Math.max(0,this.rain-dt);this.arrival+=dt;
     // The last instant belongs to the ending, before the next day's heating bill.
     if(this.mode==='story'&&this.t>=B.day*(B.seasonDays*3+B.longWinter)){
-      tickStory(this)
+      closeDay(this);tickStory(this)
       return
     }
     if(this.t%B.day<dt){
+      if(this.mode==='story'){closeDay(this);morningWeather(this)}
       dawn(this)
       if(this.mode==='sandbox')sandboxStory(this)
     }

@@ -261,3 +261,26 @@ body.paint #journal,body:has(#detail:not([hidden])) #journal{display:none}
 #panel .numbers strong{display:block;font-size:21px;color:#ffdc8b}
 #detail #diary{font-size:13px;color:#ffdc8b}
 body:has(.start) #hud{visibility:hidden}
+
+/* A small page of the field diary */
+#daily{position:absolute;top:calc(var(--gap) + 68px);right:var(--gap);width:248px;color:#473026;background:#fff1ccee;border:3px solid #4c3024;box-shadow:0 3px #2a1c17a8,inset 0 0 0 2px #e9b96d;border-radius:10px;overflow:hidden;padding:3px 10px 5px}
+#daily button{color:inherit;text-shadow:none;font-size:13px;width:100%;text-align:left;justify-content:flex-start;line-height:1.55}
+#daily button:hover{background:#fbd57a66;filter:none}
+#daily .dailyHead{gap:6px;min-height:30px;font-size:15px}
+.dailyHead small{margin-left:auto;font-size:12px;font-weight:600}
+.dailyHead img{width:19px;height:19px}
+.dailyHead i:after{content:'⌃'}
+#daily.fold .dailyHead i:after{content:'⌄'}
+#daily .request{padding:6px 0;white-space:normal;align-items:baseline;border-top:1px dashed #b48b52;font-weight:500}
+#daily .request b{color:#855332}
+#daily i{width:18px;flex:none;font-style:normal;color:#9c5626}
+#daily .fulfilled,#daily .fulfilled i{color:#46714c}
+#daily.fold .request{display:none}
+@media(max-width:900px){#daily{top:140px;width:206px}#daily .dailyHead{font-size:13px}}
+@media(max-width:600px){
+  #daily{top:166px;left:var(--gap);width:min(265px,76vw)}
+  #daily button{font-size:12px}
+  #daily .request{padding:3px 0}
+  body:has(#detail:not([hidden])) #daily,body.paint #daily{display:none}
+}
+@media(max-height:570px){#daily{top:80px;max-height:37dvh;overflow:auto}}

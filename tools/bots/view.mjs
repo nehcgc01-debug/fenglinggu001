@@ -7,6 +7,8 @@ import { config } from './config.mjs'
 // Only the runner touches the simulation. Return copies, never entity references.
 export function visible(s){
   const v={
+    intentions:(s.days.at(-1)?.items??[]).filter(o=>!o.done&&o.day===Math.floor(s.t/B.day)+1)
+      .map(({who,kind,friend,text,day})=>({who,kind,friend,text,day})),
     t:s.t,season:season(s),rain:!!s.rain,faith:s.faith,bell:impression(s.axes),
     dry:s.dry===true,
     people:s.people.map(({id,name,x,y,job,wishes,priority})=>({id,name,x,y,job,priority,
